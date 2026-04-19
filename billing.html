@@ -224,6 +224,11 @@
       gap: 8px;
       margin-bottom: 12px;
     }
+    .checkout-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
     .pay-btn {
       flex: 1;
       padding: 9px;
@@ -327,7 +332,10 @@
             <button class="pay-btn" id="payOnline" onclick="selectPay('Online')">📱 Online</button>
           </div>
 
-          <button class="btn btn-primary btn-full btn-lg" id="placeOrderBtn" disabled>Place Order →</button>
+          <div class="checkout-actions">
+            <button class="btn btn-primary btn-lg" id="placeOrderBtn" disabled>Place Order</button>
+            <button class="btn btn-secondary btn-lg" id="placePrintBtn" disabled>Print Bill</button>
+          </div>
           <button class="btn btn-ghost btn-full btn-sm mt-8" id="clearCartBtn">Clear Cart</button>
         </div>
       </div>
@@ -425,6 +433,7 @@
       document.getElementById('subtotal').textContent = fmt(total);
       document.getElementById('totalAmt').textContent = fmt(total);
       document.getElementById('placeOrderBtn').disabled = cart.length===0;
+      document.getElementById('placePrintBtn').disabled = cart.length===0;
       const badge = document.getElementById('cartBadgeTop');
       badge.textContent = `${cart.length} item${cart.length!==1?'s':''} in cart`;
       badge.classList.toggle('hidden', cart.length===0);
@@ -457,7 +466,7 @@
       document.getElementById('payOnline').classList.toggle('active', m==='Online');
     }
 
-    document.getElementById('placeOrderBtn').addEventListener('click', () => {
+    function placeOrder(shouldPrint = false) {
       if (!cart.length) return;
       const custName = document.getElementById('custName').value.trim() || 'Walk-in';
       const custPhone = document.getElementById('custPhone').value.trim();
@@ -481,6 +490,22 @@
       const orders = DB.get('orders', []);
       DB.set('orders', [order, ...orders]);
 
+      // Create bill record
+      const bills = DB.get('bills', []);
+      const bill = {
+        id: 'BILL-' + order.id,
+        orderId: order.orderId,
+        orderRef: order.id,
+        customer: order.customer,
+        phone: order.phone,
+        items: order.items,
+        total: order.total,
+        method: order.method,
+        cashier: order.cashier,
+        date: order.date,
+      };
+      DB.set('bills', [bill, ...bills]);
+
       // Deduct stock
       const prods = DB.get('products', []);
       DB.set('products', prods.map(p => {
@@ -503,7 +528,14 @@
       renderCart();
       renderProducts();
       toast('Order placed successfully! ' + fmt(total), 'success');
-    });
+
+      if (shouldPrint) {
+        printBill(order);
+      }
+    }
+
+    document.getElementById('placeOrderBtn').addEventListener('click', () => placeOrder(false));
+    document.getElementById('placePrintBtn').addEventListener('click', () => placeOrder(true));
 
     document.getElementById('printLastBtn').addEventListener('click', () => {
       if (lastOrder) printBill(lastOrder);

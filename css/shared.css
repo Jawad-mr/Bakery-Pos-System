@@ -37,6 +37,7 @@
 
   --font-display:  'Playfair Display', Georgia, serif;
   --font-body:     'DM Sans', -apple-system, sans-serif;
+  --font-numeric:  'DM Sans', -apple-system, sans-serif;
 
   --trans-fast:    150ms cubic-bezier(.4,0,.2,1);
   --trans-base:    250ms cubic-bezier(.4,0,.2,1);
@@ -76,6 +77,7 @@ body {
   min-height: 100vh;
   transition: background var(--trans-base), color var(--trans-base);
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 input, select, textarea, button { font-family: var(--font-body); }
@@ -451,6 +453,27 @@ input, select, textarea, button { font-family: var(--font-body); }
   color: var(--c-text);
   line-height: 1;
   margin-bottom: 6px;
+}
+
+/* Use a clean, consistent typeface for numeric values throughout the app. */
+.stat-card__value,
+.chart-card__value,
+.order-amount,
+.purchase-item__amount,
+.order-total-row__val,
+.product-card__price,
+.product-tile__price,
+.cart-item__sub,
+.success-overlay__amount,
+.qty-num,
+.cart-count,
+.barchart__val,
+.stock-val,
+.table tbody td span[style*="font-family:var(--font-display)"],
+.table tbody td span[style*="font-family: var(--font-display)"] {
+  font-family: var(--font-numeric) !important;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
 .stat-card__sub {

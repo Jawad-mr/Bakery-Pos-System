@@ -367,9 +367,14 @@
     function render() {
       const filtered = getFiltered();
       const allProds = DB.get('products', []);
+      const purchases = DB.get('purchases', []);
+      const todayPurchases = purchases.filter(p => isToday(p.date));
+      const todayPurchaseAmount = todayPurchases.reduce((s,p)=>s + Number(p.amount || 0), 0);
 
       document.getElementById('productStats').innerHTML = [
         { label:'Total Products',    value: allProds.length,                             sub:'in catalogue',        icon:'🍞', accent:'var(--c-gold)' },
+        { label:"Today's Purchases", value: todayPurchases.length,                      sub:'entries added today', icon:'🛒', accent:'var(--c-info)' },
+        { label:'Purchase Amount',   value: fmt(todayPurchaseAmount),                     sub:'today total',         icon:'💳', accent:'var(--c-danger)' },
         { label:'Low Stock',         value: allProds.filter(p=>p.stock<=15&&p.stock>0).length,  sub:'need restocking',    icon:'⚠️', accent:'var(--c-warn)' },
         { label:'Out of Stock',      value: allProds.filter(p=>p.stock<=0).length,       sub:'unavailable items',   icon:'❌', accent:'var(--c-danger)' },
         { label:'Categories',        value: new Set(allProds.map(p=>p.category)).size,   sub:'product categories',  icon:'🏷️', accent:'#8b5cf6' },
@@ -475,7 +480,25 @@
         DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,stock,unit,img:selectedEmoji}:p));
         toast('Product updated!','success');
       } else {
-        DB.set('products', [...prods, { id:Date.now(), name, category:cat, price, stock, unit, img:selectedEmoji }]);
+        const productId = Date.now();
+        const newProduct = { id: productId, name, category:cat, price, stock, unit, img:selectedEmoji };
+        DB.set('products', [...prods, newProduct]);
+
+        const purchases = DB.get('purchases', []);
+        const purchaseEntry = {
+          id: 'PUR-' + productId,
+          productId,
+          productName: name,
+          category: cat,
+          qty: stock,
+          unit,
+          rate: price,
+          amount: price * stock,
+          date: new Date().toISOString(),
+          createdBy: user.name,
+          img: selectedEmoji,
+        };
+        DB.set('purchases', [purchaseEntry, ...purchases]);
         toast('Product added!','success');
       }
       closeModal(); buildCatChips(); render();

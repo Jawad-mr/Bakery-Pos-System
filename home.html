@@ -178,6 +178,29 @@
     .order-meta { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
     .order-amount { font-family: var(--font-display); font-weight: 700; color: var(--c-text); font-size: 15px; }
 
+    .purchase-list { display: flex; flex-direction: column; gap: 8px; }
+    .purchase-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--c-cream);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border-soft);
+    }
+    .purchase-item__left { display: flex; align-items: center; gap: 10px; }
+    .purchase-item__icon { font-size: 22px; }
+    .purchase-item__name { font-size: 13px; font-weight: 600; color: var(--c-text); }
+    .purchase-item__meta { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
+    .purchase-item__amount {
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--c-text);
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
     .bottom-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -245,8 +268,14 @@
       </div>
     </div>
 
+    <!-- Purchases -->
+    <div class="section-title anim-fadeup anim-delay-4">🛒 Today's Purchases</div>
+    <div class="card card-padded anim-fadeup anim-delay-4" style="margin-bottom:16px">
+      <div class="purchase-list" id="todayPurchaseList"></div>
+    </div>
+
     <!-- Bottom grid -->
-    <div class="bottom-grid anim-fadeup anim-delay-4">
+    <div class="bottom-grid anim-fadeup anim-delay-5">
       <!-- Recent Orders -->
       <div>
         <div class="section-title">🕐 Recent Orders</div>
@@ -281,6 +310,7 @@
 
     const orders   = DB.get('orders', []);
     const products = DB.get('products', []);
+    const purchases = DB.get('purchases', []);
 
     // Stats
     const todayOrders = orders.filter(o => isToday(o.date));
@@ -289,6 +319,7 @@
     const todayRev  = todayOrders.reduce((s,o)=>s+o.total,0);
     const monthRev  = monthOrders.reduce((s,o)=>s+o.total,0);
     const yearRev   = yearOrders.reduce((s,o)=>s+o.total,0);
+    const todayPurchases = purchases.filter(p => isToday(p.date));
 
     const canSeeAll = Auth.can('Admin') || Auth.can('Cashier');
     const isAdmin   = user.role === 'Admin';
@@ -338,6 +369,22 @@
       document.getElementById('chart6mval').textContent = fmt(last6m.reduce((s,d)=>s+d.v,0));
       renderBarChart('chart6m', last6m);
     }
+
+    // Today's purchases
+    const recentPurchases = todayPurchases.slice(0, 8);
+    document.getElementById('todayPurchaseList').innerHTML = recentPurchases.length ? recentPurchases.map(p => {
+      const time = new Date(p.date).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+      return `<div class="purchase-item">
+        <div class="purchase-item__left">
+          <span class="purchase-item__icon">${p.img || '🛒'}</span>
+          <div>
+            <div class="purchase-item__name">${p.productName}</div>
+            <div class="purchase-item__meta">${p.qty} ${p.unit || 'pcs'} × ${fmt(p.rate || 0)} · ${time}</div>
+          </div>
+        </div>
+        <div class="purchase-item__amount">${fmt(p.amount || 0)}</div>
+      </div>`;
+    }).join('') : '<div class="empty-state"><div class="empty-state__icon">🧺</div><div>No purchases added today</div></div>';
 
     // Recent orders
     const recent = orders.slice(0, 6);

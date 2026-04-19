@@ -42,7 +42,18 @@ function initDB() {
     DB.set('products', SEED_PRODUCTS);
     DB.set('users', DEMO_USERS);
     DB.set('orders', generateDemoOrders(SEED_PRODUCTS));
+    DB.set('purchases', []);
+    DB.set('bills', []);
     DB.set('initialized', true);
+  }
+
+  // Backfill purchases for existing localStorage installs.
+  if (!Array.isArray(DB.get('purchases', null))) {
+    DB.set('purchases', []);
+  }
+
+  if (!Array.isArray(DB.get('bills', null))) {
+    DB.set('bills', []);
   }
 }
 
