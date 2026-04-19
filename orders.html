@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Orders</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .order-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .order-detail-modal .modal { max-width: 520px; }
+
+    .order-items-list { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+    .order-item-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--c-cream);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border-soft);
+    }
+    .order-item-row__icon { font-size: 22px; }
+    .order-item-row__name { flex: 1; font-size: 13px; font-weight: 600; }
+    .order-item-row__qty { font-size: 12px; color: var(--c-text-soft); }
+    .order-item-row__sub { font-size: 13px; font-weight: 700; color: var(--c-text); }
+
+    .order-total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-top: 1px dashed var(--c-border);
+      margin-top: 4px;
+    }
+    .order-total-row__label { font-size: 14px; font-weight: 600; color: var(--c-text-soft); }
+    .order-total-row__val { font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--c-text); }
+
+    .customer-info-box {
+      background: var(--c-cream);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--c-border-soft);
+    }
+    .customer-info-box__row { display: flex; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+    .customer-info-box__label { color: var(--c-text-soft); font-weight: 500; min-width: 70px; }
+    .customer-info-box__val { color: var(--c-text); font-weight: 600; }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+      padding: 12px 18px;
+      background: var(--c-surface);
+      border: 1px solid var(--c-border-soft);
+      border-radius: var(--radius-md);
+    }
+    .pagination__info { font-size: 13px; color: var(--c-text-soft); }
+    .pagination__btns { display: flex; gap: 6px; }
+    .page-num {
+      width: 32px; height: 32px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border);
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--c-text-mid);
+      transition: all var(--trans-fast);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .page-num.active { background: var(--c-gold); border-color: var(--c-gold); color: #fff; }
+    .page-num:hover:not(.active) { background: var(--c-gold-pale); }
+
+    .export-btn-row { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap">
+    <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="page-title">📦 Orders</div>
+        <div class="page-subtitle">View and manage all transactions</div>
+      </div>
+      <div class="export-btn-row">
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ Print Report</button>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stat-grid mb-20" id="orderStats"></div>
+
+    <!-- Toolbar -->
+    <div class="order-toolbar">
+      <div class="chip-group" id="dateChips"></div>
+      <div style="flex:1"></div>
+      <div class="search-wrap" style="max-width:220px">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="form-control" id="orderSearch" placeholder="Search customer…">
+      </div>
+      <select class="form-control" id="methodFilter" style="width:130px">
+        <option value="">All Methods</option>
+        <option value="Cash">💵 Cash</option>
+        <option value="Online">📱 Online</option>
+      </select>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap" id="ordersTable"></div>
+
+    <!-- Pagination -->
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div class="modal-overlay order-detail-modal" id="detailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="modalOrderId">Order Details</div>
+          <div style="font-size:12px;color:var(--c-text-soft);margin-top:3px" id="modalDate"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div id="modalContent"></div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn btn-primary" style="flex:1" id="modalPrintBtn">🖨️ Print Receipt</button>
+        <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const user = Auth.require();
+    renderTopNav('orders');
+    renderBottomNav('orders');
+
+    const isAdmin   = user.role === 'Admin';
+    const canExtend = isAdmin; // Cashier/Staff only see today
+
+    let dateFilter = 'today';
+    let search = '';
+    let methodFilter = '';
+    let currentPage = 1;
+    const PER_PAGE = 12;
+    let currentOrder = null;
+
+    // Date chips
+    const dateOpts = [
+      { id: 'today', label: 'Today' },
+      ...(canExtend ? [{ id: 'month', label: 'This Month' }, { id: 'year', label: 'This Year' }, { id: 'all', label: 'All Time' }] : []),
+    ];
+    document.getElementById('dateChips').innerHTML = dateOpts.map(o =>
+      `<button class="chip${o.id==='today'?' active':''}" onclick="setDate('${o.id}')">${o.label}</button>`
+    ).join('');
+
+    function setDate(d) {
+      dateFilter = d; currentPage = 1;
+      document.querySelectorAll('#dateChips .chip').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().replace(' ','_')===d||b.textContent==='Today'&&d==='today'||b.textContent==='This Month'&&d==='month'||b.textContent==='This Year'&&d==='year'||b.textContent==='All Time'&&d==='all'));
+      render();
+    }
+
+    document.getElementById('orderSearch').addEventListener('input', e => { search=e.target.value.toLowerCase(); currentPage=1; render(); });
+    document.getElementById('methodFilter').addEventListener('change', e => { methodFilter=e.target.value; currentPage=1; render(); });
+
+    function getFiltered() {
+      const orders = DB.get('orders', []);
+      return orders.filter(o => {
+        const dMatch = dateFilter==='all' ? true : dateFilter==='today' ? isToday(o.date) : dateFilter==='month' ? isMonth(o.date) : isYear(o.date);
+        const sMatch = !search || o.customer.toLowerCase().includes(search) || o.orderId.toLowerCase().includes(search) || o.phone.includes(search);
+        const mMatch = !methodFilter || o.method===methodFilter;
+        return dMatch && sMatch && mMatch;
+      });
+    }
+
+    function render() {
+      const filtered = getFiltered();
+      const total = filtered.reduce((s,o)=>s+o.total,0);
+      const cash = filtered.filter(o=>o.method==='Cash').reduce((s,o)=>s+o.total,0);
+      const online = filtered.filter(o=>o.method==='Online').reduce((s,o)=>s+o.total,0);
+
+      document.getElementById('orderStats').innerHTML = [
+        { label:'Total Revenue',  value: fmt(total),    sub:`${filtered.length} orders`,  icon:'💰', accent:'var(--c-gold)' },
+        { label:'Cash',           value: fmt(cash),     sub:`${filtered.filter(o=>o.method==='Cash').length} orders`, icon:'💵', accent:'var(--c-success)' },
+        { label:'Online',         value: fmt(online),   sub:`${filtered.filter(o=>o.method==='Online').length} orders`, icon:'📱', accent:'var(--c-info)' },
+        { label:'Avg Order Value',value: fmt(filtered.length?Math.round(total/filtered.length):0), sub:'per transaction', icon:'📊', accent:'#8b5cf6' },
+      ].map(s=>`<div class="stat-card" style="--accent:${s.accent}">
+        <div class="stat-card__icon">${s.icon}</div>
+        <div class="stat-card__label">${s.label}</div>
+        <div class="stat-card__value">${s.value}</div>
+        <div class="stat-card__sub">${s.sub}</div>
+      </div>`).join('');
+
+      // Paginate
+      const start = (currentPage-1)*PER_PAGE;
+      const pageItems = filtered.slice(start, start+PER_PAGE);
+      const totalPages = Math.max(1, Math.ceil(filtered.length/PER_PAGE));
+
+      if (!pageItems.length) {
+        document.getElementById('ordersTable').innerHTML = `<div class="empty-state"><div class="empty-state__icon">📭</div><div class="empty-state__title">No orders found</div><div class="empty-state__desc">Try a different filter or date range</div></div>`;
+        document.getElementById('pagination').style.display='none';
+        return;
+      }
+      document.getElementById('pagination').style.display='flex';
+
+      document.getElementById('ordersTable').innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Method</th>
+              <th>Date & Time</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pageItems.map(o => {
+              const dt = new Date(o.date);
+              const dateStr = dt.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+              const timeStr = dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+              const itemSummary = o.items.slice(0,2).map(i=>`${i.name} ×${i.qty}`).join(', ') + (o.items.length>2?` +${o.items.length-2}`:'');
+              return `<tr>
+                <td><span style="font-family:monospace;font-size:12px;font-weight:700;color:var(--c-gold)">${o.orderId}</span></td>
+                <td>
+                  <div style="font-weight:600;font-size:13px">${o.customer}</div>
+                  ${o.phone?`<div style="font-size:11px;color:var(--c-text-soft)">${o.phone}</div>`:''}
+                </td>
+                <td><span style="font-size:12px;color:var(--c-text-soft);max-width:200px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${itemSummary}</span></td>
+                <td><span style="font-family:var(--font-display);font-weight:700;font-size:15px">${fmt(o.total)}</span></td>
+                <td><span class="badge ${o.method==='Cash'?'badge-green':'badge-blue'}">${o.method==='Cash'?'💵':'📱'} ${o.method}</span></td>
+                <td>
+                  <div style="font-size:12px;font-weight:600">${dateStr}</div>
+                  <div style="font-size:11px;color:var(--c-text-soft)">${timeStr}</div>
+                </td>
+                <td>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-secondary btn-sm" onclick="openDetail(${o.id})">View</button>
+                    <button class="btn btn-ghost btn-sm" onclick="printOrderById(${o.id})">🖨️</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+
+      // Pagination
+      const pages = [];
+      for(let i=1;i<=totalPages;i++) pages.push(i);
+      const visiblePages = pages.filter(p=>p===1||p===totalPages||Math.abs(p-currentPage)<=2);
+      let phtml = '';
+      visiblePages.forEach((p,i)=>{
+        if(i>0 && visiblePages[i-1]!==p-1) phtml+=`<span style="color:var(--c-text-soft);padding:0 4px">…</span>`;
+        phtml+=`<button class="page-num${p===currentPage?' active':''}" onclick="goPage(${p})">${p}</button>`;
+      });
+      document.getElementById('pagination').innerHTML = `
+        <span class="pagination__info">Showing ${start+1}–${Math.min(start+PER_PAGE,filtered.length)} of ${filtered.length} orders</span>
+        <div class="pagination__btns">
+          <button class="page-num" onclick="goPage(${currentPage-1})" ${currentPage<=1?'disabled':''}>‹</button>
+          ${phtml}
+          <button class="page-num" onclick="goPage(${currentPage+1})" ${currentPage>=totalPages?'disabled':''}>›</button>
+        </div>`;
+    }
+
+    function goPage(p) {
+      const filtered = getFiltered();
+      const totalPages = Math.ceil(filtered.length/PER_PAGE);
+      if(p<1||p>totalPages) return;
+      currentPage = p;
+      render();
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    function openDetail(id) {
+      const orders = DB.get('orders', []);
+      const o = orders.find(x=>x.id===id);
+      if (!o) return;
+      currentOrder = o;
+      const dt = new Date(o.date);
+      document.getElementById('modalOrderId').textContent = o.orderId;
+      document.getElementById('modalDate').textContent = dt.toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'}) + ' at ' + dt.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      document.getElementById('modalContent').innerHTML = `
+        <div class="customer-info-box">
+          <div class="customer-info-box__row"><span class="customer-info-box__label">Customer</span><span class="customer-info-box__val">${o.customer}</span></div>
+          ${o.phone?`<div class="customer-info-box__row"><span class="customer-info-box__label">Phone</span><span class="customer-info-box__val">${o.phone}</span></div>`:''}
+          <div class="customer-info-box__row"><span class="customer-info-box__label">Payment</span><span class="customer-info-box__val">${o.method}</span></div>
+          <div class="customer-info-box__row"><span class="customer-info-box__label">Cashier</span><span class="customer-info-box__val">${o.cashier||'—'}</span></div>
+        </div>
+        <div class="order-items-list">
+          ${o.items.map(i=>`<div class="order-item-row">
+            <span class="order-item-row__icon">${i.img||'🥐'}</span>
+            <span class="order-item-row__name">${i.name}</span>
+            <span class="order-item-row__qty">×${i.qty} @ ${fmt(i.price)}</span>
+            <span class="order-item-row__sub">${fmt(i.subtotal)}</span>
+          </div>`).join('')}
+        </div>
+        <div class="order-total-row">
+          <span class="order-total-row__label">Total Amount</span>
+          <span class="order-total-row__val">${fmt(o.total)}</span>
+        </div>`;
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.remove('open');
+    }
+
+    document.getElementById('modalPrintBtn').addEventListener('click', () => {
+      if (currentOrder) printBill(currentOrder);
+    });
+
+    function printOrderById(id) {
+      const orders = DB.get('orders', []);
+      const o = orders.find(x=>x.id===id);
+      if (o) printBill(o);
+    }
+
+    document.getElementById('detailModal').addEventListener('click', e => {
+      if(e.target===document.getElementById('detailModal')) closeModal();
+    });
+
+    render();
+  </script>
+</body>
+</html>
