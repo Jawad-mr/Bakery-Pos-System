@@ -145,7 +145,7 @@
   <script>
     const user = Auth.require();
     renderTopNav('orders');
-    renderBottomNav('orders');
+    renderBottomNav('more');
 
     const isAdmin   = user.role === 'Admin';
     const canExtend = isAdmin; // Cashier/Staff only see today

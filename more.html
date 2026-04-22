@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — More</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .hero {
+      background: linear-gradient(130deg, #3d2106 0%, #6b3a12 55%, #93571c 100%);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      color: #fff;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      left: -30px;
+      top: -30px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,.2), rgba(255,255,255,0));
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      letter-spacing: -.4px;
+    }
+
+    .hero-sub {
+      font-size: 13px;
+      opacity: .88;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .menu-card {
+      background: var(--c-surface);
+      border: 1px solid var(--c-border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+      transition: all var(--trans-fast);
+    }
+
+    .menu-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--c-gold);
+    }
+
+    .menu-card__title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--c-text);
+      margin-bottom: 4px;
+    }
+
+    .menu-card__sub {
+      font-size: 12px;
+      color: var(--c-text-soft);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap">
+    <div class="hero anim-fadeup">
+      <div class="hero-title">More Tools</div>
+      <div class="hero-sub">Access inventory, purchases, history, and system settings from one place.</div>
+    </div>
+
+    <div class="menu-grid" id="menuGrid"></div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const user = Auth.require();
+    renderTopNav('more');
+    renderBottomNav('more');
+
+    const links = [
+      {
+        title: 'Products',
+        sub: 'Manage product list, stock, expiry, and pricing.',
+        href: 'products.html',
+      },
+      {
+        title: 'Purchases',
+        sub: 'Track incoming stock and purchase entries by range.',
+        href: 'purchases.html',
+      },
+      {
+        title: 'Orders',
+        sub: 'View all POS orders and transaction details.',
+        href: 'orders.html',
+      },
+      {
+        title: 'Settings',
+        sub: 'Manage bakery branding and users (admin only).',
+        href: 'settings.html',
+        adminOnly: true,
+      },
+    ];
+
+    const menu = links
+      .filter(x => !x.adminOnly || Auth.can('Admin'))
+      .map(x => `<a href="${x.href}" class="menu-card"><div class="menu-card__title">${x.title}</div><div class="menu-card__sub">${x.sub}</div></a>`)
+      .join('');
+
+    document.getElementById('menuGrid').innerHTML = menu;
+  </script>
+</body>
+</html>

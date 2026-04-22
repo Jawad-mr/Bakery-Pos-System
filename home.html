@@ -120,7 +120,37 @@
       transform: translateY(-3px);
       box-shadow: var(--shadow-md);
     }
-    .quick-action__icon { font-size: 28px; margin-bottom: 10px; }
+    .quick-action__icon {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      background: var(--c-cream-mid);
+      border: 1px solid var(--c-border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform var(--trans-fast), border-color var(--trans-fast), background var(--trans-fast);
+    }
+    .quick-action__icon svg {
+      width: 21px;
+      height: 21px;
+      stroke: var(--c-brand-soft);
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      transition: stroke var(--trans-fast), transform var(--trans-fast);
+    }
+    .quick-action:hover .quick-action__icon {
+      border-color: var(--c-gold);
+      background: var(--c-gold-pale);
+      transform: translateY(-2px);
+    }
+    .quick-action:hover .quick-action__icon svg {
+      stroke: var(--c-gold);
+      transform: scale(1.05);
+    }
     .quick-action__label {
       font-size: 13px;
       font-weight: 600;
@@ -143,7 +173,6 @@
       border: 1px solid var(--c-border-soft);
     }
     .low-stock-item__left { display: flex; align-items: center; gap: 10px; }
-    .low-stock-item__icon { font-size: 22px; }
     .low-stock-item__name { font-size: 13px; font-weight: 600; color: var(--c-text); }
     .low-stock-item__cat { font-size: 11px; color: var(--c-text-soft); }
 
@@ -190,7 +219,6 @@
       border: 1px solid var(--c-border-soft);
     }
     .purchase-item__left { display: flex; align-items: center; gap: 10px; }
-    .purchase-item__icon { font-size: 22px; }
     .purchase-item__name { font-size: 13px; font-weight: 600; color: var(--c-text); }
     .purchase-item__meta { font-size: 11px; color: var(--c-text-soft); margin-top: 2px; }
     .purchase-item__amount {
@@ -232,24 +260,39 @@
     <div class="section-title anim-fadeup anim-delay-2">⚡ Quick Actions</div>
     <div class="quick-actions anim-fadeup anim-delay-2">
       <a href="billing.html" class="quick-action">
-        <div class="quick-action__icon">🧾</div>
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h4"/></svg></div>
         <div class="quick-action__label">New Bill</div>
         <div class="quick-action__sub">Start a sale</div>
       </a>
       <a href="orders.html" class="quick-action">
-        <div class="quick-action__icon">📦</div>
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5 12 12l8-4.5z"/><path d="M4 7.5V16.5L12 21l8-4.5V7.5"/><path d="M12 12v9"/></svg></div>
         <div class="quick-action__label">View Orders</div>
         <div class="quick-action__sub">Today's history</div>
       </a>
       <a href="products.html" class="quick-action">
-        <div class="quick-action__icon">🍞</div>
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M8 10h8"/><path d="M8 14h5"/></svg></div>
         <div class="quick-action__label">Products</div>
         <div class="quick-action__sub">Manage inventory</div>
       </a>
+      <div class="quick-action" onclick="openPurchases()">
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><path d="M3 5h2l2.4 10.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H7"/><circle cx="10" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg></div>
+        <div class="quick-action__label">Purchases</div>
+        <div class="quick-action__sub">Track purchases</div>
+      </div>
       <div class="quick-action" onclick="window.print()">
-        <div class="quick-action__icon">🖨️</div>
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><path d="M7 8V4h10v4"/><rect x="5" y="10" width="14" height="7" rx="2"/><path d="M7 14h10v6H7z"/></svg></div>
         <div class="quick-action__label">Day Report</div>
         <div class="quick-action__sub">Print summary</div>
+      </div>
+      <div class="quick-action" id="qaMetrics" onclick="openMetrics()">
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4"/><path d="M12 16v-7"/><path d="M16 16v-10"/></svg></div>
+        <div class="quick-action__label">Metrics</div>
+        <div class="quick-action__sub">Business insights</div>
+      </div>
+      <div class="quick-action" id="qaSettings" onclick="openSettings()">
+        <div class="quick-action__icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.07-1l2.1-1.6-2-3.4-2.5 1a7.7 7.7 0 0 0-1.7-1L14.5 3h-5l-.3 3a7.7 7.7 0 0 0-1.7 1l-2.5-1-2 3.4 2.1 1.6a7 7 0 0 0 0 2L3 14.6l2 3.4 2.5-1a7.7 7.7 0 0 0 1.7 1l.3 3h5l.3-3a7.7 7.7 0 0 0 1.7-1l2.5 1 2-3.4-2.1-1.6c.05-.33.08-.66.08-1z"/></svg></div>
+        <div class="quick-action__label">Settings</div>
+        <div class="quick-action__sub">System controls</div>
       </div>
     </div>
 
@@ -320,17 +363,36 @@
     const monthRev  = monthOrders.reduce((s,o)=>s+o.total,0);
     const yearRev   = yearOrders.reduce((s,o)=>s+o.total,0);
     const todayPurchases = purchases.filter(p => isToday(p.date));
+    const todayPurchaseAmount = todayPurchases.reduce((s,p)=>s + Number(p.amount || 0), 0);
 
     const canSeeAll = Auth.can('Admin') || Auth.can('Cashier');
     const isAdmin   = user.role === 'Admin';
 
+    // Today's profit = today's revenue - today's making cost
+    const makingCostMap = new Map();
+    products.forEach(p => {
+      makingCostMap.set(String(p.id), Number(p.makingCost || 0));
+      makingCostMap.set((p.name || '').toLowerCase(), Number(p.makingCost || 0));
+    });
+    const todayMakingCost = todayOrders.reduce((sum, o) => {
+      const itemCost = (o.items || []).reduce((itemSum, i) => {
+        const qty = Number(i.qty || 0);
+        const keyById = String(i.productId || '');
+        const keyByName = (i.name || '').toLowerCase();
+        const making = makingCostMap.has(keyById)
+          ? Number(makingCostMap.get(keyById))
+          : Number(makingCostMap.get(keyByName) || 0);
+        return itemSum + (making * qty);
+      }, 0);
+      return sum + itemCost;
+    }, 0);
+    const todayProfit = todayRev - todayMakingCost;
+
     const stats = [
       { label: "Today's Revenue", value: fmt(todayRev), sub: `${todayOrders.length} orders`, icon: '💰', accent: 'var(--c-gold)' },
       { label: "Today's Orders",  value: todayOrders.length, sub: `Avg ${fmt(todayOrders.length ? Math.round(todayRev/todayOrders.length):0)}/order`, icon: '🧾', accent: 'var(--c-gold-light)' },
-      ...(isAdmin ? [
-        { label: "Monthly Revenue", value: fmt(monthRev), sub: `${monthOrders.length} orders`, icon: '📅', accent: 'var(--c-success)' },
-        { label: "Yearly Revenue",  value: fmt(yearRev),  sub: `${yearOrders.length} orders`,  icon: '📊', accent: 'var(--c-info)' },
-      ] : []),
+      { label: "Today's Profit",  value: fmt(todayProfit), sub: `Revenue - Making Cost`, icon: '📈', accent: 'var(--c-success)' },
+      { label: "Today's Purchase Amount", value: fmt(todayPurchaseAmount), sub: `${todayPurchases.length} entries`, icon: '🛒', accent: 'var(--c-info)' },
       { label: "Products",        value: products.length, sub: `${products.filter(p=>p.stock<=5).length} low stock`, icon: '🍞', accent: '#8b5cf6' },
     ];
 
@@ -342,6 +404,24 @@
         <div class="stat-card__value">${s.value}</div>
         <div class="stat-card__sub">${s.sub}</div>
       </div>`).join('');
+
+    // Admin-only quick actions
+    document.getElementById('qaMetrics').style.display = isAdmin ? 'block' : 'none';
+    document.getElementById('qaSettings').style.display = isAdmin ? 'block' : 'none';
+
+    function openPurchases() {
+      window.location.href = 'purchases.html';
+    }
+
+    function openMetrics() {
+      if (!isAdmin) return;
+      window.location.href = 'metrics.html';
+    }
+
+    function openSettings() {
+      if (!isAdmin) return;
+      window.location.href = 'settings.html';
+    }
 
     // Charts
     const last7 = Array.from({length:7},(_,i)=>{
@@ -376,7 +456,6 @@
       const time = new Date(p.date).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
       return `<div class="purchase-item">
         <div class="purchase-item__left">
-          <span class="purchase-item__icon">${p.img || '🛒'}</span>
           <div>
             <div class="purchase-item__name">${p.productName}</div>
             <div class="purchase-item__meta">${p.qty} ${p.unit || 'pcs'} × ${fmt(p.rate || 0)} · ${time}</div>
@@ -406,7 +485,6 @@
     document.getElementById('lowStockList').innerHTML = lowStock.length ? lowStock.map(p=>`
       <div class="low-stock-item">
         <div class="low-stock-item__left">
-          <span class="low-stock-item__icon">${p.img}</span>
           <div>
             <div class="low-stock-item__name">${p.name}</div>
             <div class="low-stock-item__cat">${p.category}</div>

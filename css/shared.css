@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,700&display=swap');
 
 /* ═══ DESIGN TOKENS ═══════════════════════════════════════════════════════════ */
 :root {
@@ -35,9 +35,9 @@
   --shadow-lg:     0 12px 40px rgba(26,15,0,.14), 0 4px 12px rgba(26,15,0,.08);
   --shadow-gold:   0 4px 24px rgba(200,144,42,.25);
 
-  --font-display:  'Playfair Display', Georgia, serif;
-  --font-body:     'DM Sans', -apple-system, sans-serif;
-  --font-numeric:  'DM Sans', -apple-system, sans-serif;
+  --font-display:  'Montserrat', 'Segoe UI', sans-serif;
+  --font-body:     'Manrope', 'Segoe UI', sans-serif;
+  --font-numeric:  'Manrope', 'Segoe UI', sans-serif;
 
   --trans-fast:    150ms cubic-bezier(.4,0,.2,1);
   --trans-base:    250ms cubic-bezier(.4,0,.2,1);
@@ -72,6 +72,7 @@ html { font-size: 16px; scroll-behavior: smooth; }
 
 body {
   font-family: var(--font-body);
+  font-weight: 500;
   background: var(--c-cream);
   color: var(--c-text);
   min-height: 100vh;
@@ -321,13 +322,35 @@ input, select, textarea, button { font-family: var(--font-body); }
 }
 
 .bottomnav__icon {
-  font-size: 20px;
-  line-height: 1;
-  transition: transform var(--trans-fast);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform var(--trans-fast), filter var(--trans-fast);
+}
+
+.bottomnav__icon .nav-svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--c-text-soft);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke var(--trans-fast), transform var(--trans-fast);
 }
 
 .bottomnav__item.active .bottomnav__icon {
   transform: scale(1.12);
+  filter: drop-shadow(0 4px 8px rgba(200,144,42,.2));
+}
+
+.bottomnav__item.active .bottomnav__icon .nav-svg {
+  stroke: var(--c-gold);
+}
+
+.bottomnav__item:hover .bottomnav__icon .nav-svg {
+  transform: translateY(-1px);
 }
 
 .bottomnav__label {
@@ -389,7 +412,7 @@ input, select, textarea, button { font-family: var(--font-body); }
 .page-subtitle {
   font-size: 14px;
   color: var(--c-text-soft);
-  font-weight: 400;
+  font-weight: 500;
   margin-bottom: 28px;
 }
 

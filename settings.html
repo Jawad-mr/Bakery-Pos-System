@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Settings</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--c-text);
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--c-text-soft);
+      margin-top: 2px;
+    }
+
+    .brand-preview {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--c-border-soft);
+      border-radius: var(--radius-md);
+      background: var(--c-cream);
+      margin-bottom: 14px;
+    }
+
+    .brand-preview__logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--c-brand-mid), var(--c-gold));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 22px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .brand-preview__logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .brand-preview__name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--c-text);
+      line-height: 1.2;
+    }
+
+    .user-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+
+    .edit-box {
+      border: 1px solid var(--c-border);
+      border-radius: var(--radius-md);
+      background: var(--c-cream);
+      padding: 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .edit-box.open { display: block; }
+
+    .edit-box__title {
+      font-size: 12px;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--c-text-soft);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .table td .email {
+      font-size: 12px;
+      color: var(--c-text-soft);
+      margin-top: 3px;
+    }
+
+    .guard-wrap {
+      max-width: 680px;
+      margin: 80px auto;
+    }
+
+    @media (max-width: 900px) {
+      .user-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap" id="settingsPage">
+    <div class="flex items-center justify-between mb-16" style="gap:10px;flex-wrap:wrap">
+      <div>
+        <div class="page-title">⚙️ Admin Settings</div>
+        <div class="page-subtitle">Manage bakery branding and users</div>
+      </div>
+    </div>
+
+    <div class="settings-grid">
+      <div class="card card-padded anim-fadeup">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Bakery Branding</div>
+            <div class="card-sub">Update bakery name and logo used across the app</div>
+          </div>
+        </div>
+
+        <div class="brand-preview">
+          <div class="brand-preview__logo" id="brandPreviewLogo">🥐</div>
+          <div>
+            <div class="brand-preview__name" id="brandPreviewName">Sweet Crumb Bakery</div>
+            <div class="text-xs text-soft">Live preview</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Bakery Name</label>
+          <input type="text" class="form-control" id="bakeryName" placeholder="e.g. Sweet Crumb Bakery">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Logo (emoji, text, or image URL)</label>
+          <input type="text" class="form-control" id="bakeryLogo" placeholder="e.g. 🥐 or https://...">
+        </div>
+
+        <div class="flex gap-8" style="justify-content:flex-end">
+          <button class="btn btn-secondary" id="resetBrandBtn">Reset</button>
+          <button class="btn btn-primary" id="saveBrandBtn">Save Branding</button>
+        </div>
+      </div>
+
+      <div class="card card-padded anim-fadeup anim-delay-1">
+        <div class="card-head">
+          <div>
+            <div class="card-title">User Management</div>
+            <div class="card-sub">Add users and edit existing accounts</div>
+          </div>
+        </div>
+
+        <div class="user-grid">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" id="newUserName" placeholder="Full name">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" id="newUserEmail" placeholder="name@example.com">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Password</label>
+            <input type="password" class="form-control" id="newUserPassword" placeholder="Minimum 4 chars">
+          </div>
+          <div class="form-group" style="margin:0;min-width:140px">
+            <label class="form-label">Role</label>
+            <select class="form-control" id="newUserRole">
+              <option value="Staff">Staff</option>
+              <option value="Cashier">Cashier</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex" style="justify-content:flex-end;margin-bottom:14px">
+          <button class="btn btn-primary" id="addUserBtn">+ Add User</button>
+        </div>
+
+        <div class="edit-box" id="editBox">
+          <div class="edit-box__title">Edit User</div>
+          <div class="user-grid" style="margin-bottom:10px">
+            <div class="form-group" style="margin:0">
+              <label class="form-label">Name</label>
+              <input type="text" class="form-control" id="editUserName">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-control" id="editUserEmail">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">New Password (optional)</label>
+              <input type="password" class="form-control" id="editUserPassword" placeholder="Leave blank to keep same">
+            </div>
+            <div class="form-group" style="margin:0;min-width:140px">
+              <label class="form-label">Role</label>
+              <select class="form-control" id="editUserRole">
+                <option value="Staff">Staff</option>
+                <option value="Cashier">Cashier</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex gap-8" style="justify-content:flex-end">
+            <button class="btn btn-ghost" id="cancelEditBtn">Cancel</button>
+            <button class="btn btn-primary" id="saveEditBtn">Save Changes</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-wrap guard-wrap hidden" id="guardView">
+    <div class="role-guard">
+      <div class="role-guard__icon">🔒</div>
+      <div class="role-guard__title">Admin Only</div>
+      Only admin users can open settings.
+    </div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const currentUser = Auth.require();
+    renderTopNav('settings');
+    renderBottomNav('more');
+
+    const isAdmin = Auth.can('Admin');
+    if (!isAdmin) {
+      document.getElementById('settingsPage').classList.add('hidden');
+      document.getElementById('guardView').classList.remove('hidden');
+      toast('Admin access required', 'error');
+      setTimeout(() => { window.location.href = 'home.html'; }, 1200);
+    }
+
+    const defaultBrand = { name: 'Sweet Crumb Bakery', logo: '🥐' };
+
+    function isImageLogo(v) {
+      return /^https?:\/\//i.test(v) || /^data:image\//i.test(v);
+    }
+
+    function readBrand() {
+      const cfg = DB.get('bakeryConfig', defaultBrand) || defaultBrand;
+      return {
+        name: (cfg.name || defaultBrand.name).trim(),
+        logo: (cfg.logo || defaultBrand.logo).trim(),
+      };
+    }
+
+    function setBrandPreview(name, logo) {
+      const safeLogo = logo || defaultBrand.logo;
+      const previewLogo = document.getElementById('brandPreviewLogo');
+      if (isImageLogo(safeLogo)) {
+        previewLogo.innerHTML = `<img src="${safeLogo}" alt="Bakery logo">`;
+      } else {
+        previewLogo.textContent = safeLogo;
+      }
+      document.getElementById('brandPreviewName').textContent = name || defaultBrand.name;
+    }
+
+    function hydrateBrandForm() {
+      const brand = readBrand();
+      document.getElementById('bakeryName').value = brand.name;
+      document.getElementById('bakeryLogo').value = brand.logo;
+      setBrandPreview(brand.name, brand.logo);
+    }
+
+    function saveBranding() {
+      const name = document.getElementById('bakeryName').value.trim();
+      const logo = document.getElementById('bakeryLogo').value.trim();
+      if (!name) {
+        toast('Bakery name is required', 'error');
+        return;
+      }
+      DB.set('bakeryConfig', {
+        name,
+        logo: logo || defaultBrand.logo,
+      });
+      setBrandPreview(name, logo || defaultBrand.logo);
+      renderTopNav('settings');
+      toast('Branding updated', 'success');
+    }
+
+    function resetBranding() {
+      DB.set('bakeryConfig', defaultBrand);
+      hydrateBrandForm();
+      renderTopNav('settings');
+      toast('Branding reset to default', 'info');
+    }
+
+    let editingUserId = null;
+
+    function getUsers() {
+      return DB.get('users', []);
+    }
+
+    function saveUsers(users) {
+      DB.set('users', users);
+      const freshCurrent = users.find(u => u.id === currentUser.id);
+      if (freshCurrent) DB.set('currentUser', freshCurrent);
+    }
+
+    function ensureLastAdminGuard(targetId, nextRole) {
+      const users = getUsers();
+      const target = users.find(u => u.id === targetId);
+      if (!target) return true;
+      if (target.role !== 'Admin' || nextRole === 'Admin') return true;
+      const otherAdmins = users.filter(u => u.id !== targetId && u.role === 'Admin');
+      return otherAdmins.length > 0;
+    }
+
+    function initialsFromName(name) {
+      return name.split(' ').filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'U';
+    }
+
+    function renderUsers() {
+      const users = getUsers();
+      const tbody = document.getElementById('usersTbody');
+      if (!users.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-soft">No users found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map(u => `
+        <tr>
+          <td>
+            <div class="fw-700">${u.name}</div>
+            <div class="email">${u.email}</div>
+          </td>
+          <td><span class="badge ${u.role==='Admin' ? 'badge-gold' : u.role==='Cashier' ? 'badge-blue' : 'badge-gray'}">${u.role}</span></td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="startEditUser(${u.id})">Edit</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addUser() {
+      const name = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim().toLowerCase();
+      const password = document.getElementById('newUserPassword').value;
+      const role = document.getElementById('newUserRole').value;
+
+      if (!name || !email || !password) {
+        toast('Please fill all add-user fields', 'error');
+        return;
+      }
+      if (!email.includes('@')) {
+        toast('Enter a valid email', 'error');
+        return;
+      }
+      if (password.length < 4) {
+        toast('Password must be at least 4 characters', 'error');
+        return;
+      }
+
+      const users = getUsers();
+      if (users.some(u => u.email.toLowerCase() === email)) {
+        toast('Email already exists', 'error');
+        return;
+      }
+
+      users.push({
+        id: Date.now(),
+        name,
+        email,
+        password,
+        role,
+        initials: initialsFromName(name),
+      });
+      saveUsers(users);
+      renderUsers();
+
+      document.getElementById('newUserName').value = '';
+      document.getElementById('newUserEmail').value = '';
+      document.getElementById('newUserPassword').value = '';
+      document.getElementById('newUserRole').value = 'Staff';
+
+      toast('User added successfully', 'success');
+    }
+
+    function startEditUser(id) {
+      const users = getUsers();
+      const user = users.find(u => u.id === id);
+      if (!user) return;
+
+      editingUserId = id;
+      document.getElementById('editUserName').value = user.name;
+      document.getElementById('editUserEmail').value = user.email;
+      document.getElementById('editUserRole').value = user.role;
+      document.getElementById('editUserPassword').value = '';
+      document.getElementById('editBox').classList.add('open');
+      document.getElementById('editBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelEditUser() {
+      editingUserId = null;
+      document.getElementById('editBox').classList.remove('open');
+    }
+
+    function saveEditUser() {
+      if (!editingUserId) return;
+
+      const name = document.getElementById('editUserName').value.trim();
+      const email = document.getElementById('editUserEmail').value.trim().toLowerCase();
+      const role = document.getElementById('editUserRole').value;
+      const newPassword = document.getElementById('editUserPassword').value;
+
+      if (!name || !email) {
+        toast('Name and email are required', 'error');
+        return;
+      }
+      if (!email.includes('@')) {
+        toast('Enter a valid email', 'error');
+        return;
+      }
+      if (newPassword && newPassword.length < 4) {
+        toast('Password must be at least 4 characters', 'error');
+        return;
+      }
+      if (!ensureLastAdminGuard(editingUserId, role)) {
+        toast('At least one admin account is required', 'error');
+        return;
+      }
+
+      const users = getUsers();
+      if (users.some(u => u.id !== editingUserId && u.email.toLowerCase() === email)) {
+        toast('Email already exists', 'error');
+        return;
+      }
+
+      const idx = users.findIndex(u => u.id === editingUserId);
+      if (idx === -1) return;
+
+      users[idx] = {
+        ...users[idx],
+        name,
+        email,
+        role,
+        initials: initialsFromName(name),
+        password: newPassword ? newPassword : users[idx].password,
+      };
+
+      saveUsers(users);
+      renderUsers();
+      cancelEditUser();
+      toast('User updated', 'success');
+    }
+
+    document.getElementById('saveBrandBtn').addEventListener('click', saveBranding);
+    document.getElementById('resetBrandBtn').addEventListener('click', resetBranding);
+
+    document.getElementById('bakeryName').addEventListener('input', () => {
+      setBrandPreview(document.getElementById('bakeryName').value.trim(), document.getElementById('bakeryLogo').value.trim());
+    });
+    document.getElementById('bakeryLogo').addEventListener('input', () => {
+      setBrandPreview(document.getElementById('bakeryName').value.trim(), document.getElementById('bakeryLogo').value.trim());
+    });
+
+    document.getElementById('addUserBtn').addEventListener('click', addUser);
+    document.getElementById('saveEditBtn').addEventListener('click', saveEditUser);
+    document.getElementById('cancelEditBtn').addEventListener('click', cancelEditUser);
+
+    hydrateBrandForm();
+    renderUsers();
+
+    window.startEditUser = startEditUser;
+  </script>
+</body>
+</html>

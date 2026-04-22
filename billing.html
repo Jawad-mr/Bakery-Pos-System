@@ -75,7 +75,6 @@
       font-weight: 700;
       padding: 2px 7px;
     }
-    .product-tile__icon { font-size: 36px; margin-bottom: 8px; line-height: 1; }
     .product-tile__name {
       font-size: 12px;
       font-weight: 700;
@@ -166,7 +165,6 @@
       transition: background var(--trans-fast);
     }
     .cart-item:hover { background: var(--c-gold-pale); }
-    .cart-item__icon { font-size: 24px; flex-shrink: 0; }
     .cart-item__info { flex: 1; min-width: 0; }
     .cart-item__name { font-size: 12px; font-weight: 700; color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cart-item__price { font-size: 11px; color: var(--c-text-soft); }
@@ -388,7 +386,6 @@
         return `<div class="product-tile${inCart?' in-cart':''}${oos?' out-of-stock':''}" onclick="addToCart(${p.id})">
           ${inCart ? `<span class="product-tile__badge">${inCart.qty}</span>` : ''}
           ${oos ? `<span class="product-tile__oos">Out of Stock</span>` : ''}
-          <div class="product-tile__icon">${p.img}</div>
           <div class="product-tile__name">${p.name}</div>
           <div class="product-tile__price">${fmt(p.price)}</div>
           <div class="product-tile__stock">Stock: ${p.stock}</div>
@@ -405,7 +402,7 @@
         if (ex.qty >= p.stock) { toast('Max stock reached','info'); return; }
         ex.qty++;
       } else {
-        cart.push({ id: p.id, name: p.name, price: p.price, img: p.img, qty: 1 });
+        cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
       }
       renderCart(); renderProducts();
     }
@@ -445,7 +442,6 @@
       }
       container.innerHTML = cart.map(i => `
         <div class="cart-item">
-          <span class="cart-item__icon">${i.img}</span>
           <div class="cart-item__info">
             <div class="cart-item__name">${i.name}</div>
             <div class="cart-item__price">${fmt(i.price)} each</div>
@@ -478,7 +474,7 @@
         orderId: genId(),
         customer: custName,
         phone: custPhone,
-        items: cart.map(i=>({ productId:i.id, name:i.name, price:i.price, qty:i.qty, img:i.img, subtotal:i.price*i.qty })),
+        items: cart.map(i=>({ productId:i.id, name:i.name, price:i.price, qty:i.qty, subtotal:i.price*i.qty })),
         total,
         method: payMethod,
         status: 'Completed',

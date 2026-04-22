@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Purchases</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .purchase-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .purchase-meta {
+      font-size: 12px;
+      color: var(--c-text-soft);
+    }
+
+    .purchase-type {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .4px;
+      text-transform: uppercase;
+      border-radius: 99px;
+      padding: 3px 10px;
+      display: inline-block;
+    }
+
+    .type-new { background: #e8f8ef; color: #1e6e40; }
+    .type-stock { background: #e8f0fc; color: #1a5276; }
+
+    .expiry-soon { color: #b45309; font-weight: 700; }
+    .expiry-expired { color: var(--c-danger); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap">
+    <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="page-title">Purchases</div>
+        <div class="page-subtitle">Track all purchase entries and stock additions</div>
+      </div>
+    </div>
+
+    <div class="stat-grid mb-20" id="purchaseStats"></div>
+
+    <div class="purchase-toolbar">
+      <div class="chip-group" id="rangeChips"></div>
+      <div style="flex:1"></div>
+      <div class="search-wrap" style="max-width:250px">
+        <span class="search-icon">Search</span>
+        <input type="text" class="form-control" id="purchaseSearch" placeholder="Search product/category/user">
+      </div>
+      <select class="form-control" id="typeFilter" style="width:150px">
+        <option value="">All Types</option>
+        <option value="New Product">New Product</option>
+        <option value="Stock Added">Stock Added</option>
+      </select>
+    </div>
+
+    <div class="table-wrap" id="purchaseTable"></div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    Auth.require();
+    renderTopNav('purchases');
+    renderBottomNav('more');
+
+    let range = 'today';
+    let search = '';
+    let typeFilter = '';
+
+    const ranges = [
+      { id: 'today', label: 'Today' },
+      { id: 'week', label: 'This Week' },
+      { id: 'month', label: 'This Month' },
+      { id: 'year', label: 'This Year' },
+      { id: 'all', label: 'All Time' },
+    ];
+
+    function buildRangeChips() {
+      document.getElementById('rangeChips').innerHTML = ranges.map(r =>
+        `<button class="chip${range===r.id?' active':''}" onclick="setRange('${r.id}')">${r.label}</button>`
+      ).join('');
+    }
+
+    function setRange(r) {
+      range = r;
+      buildRangeChips();
+      render();
+    }
+
+    function isWeek(d) {
+      const dt = new Date(d);
+      const now = new Date();
+      const start = new Date(now);
+      start.setHours(0,0,0,0);
+      start.setDate(start.getDate() - start.getDay());
+      return dt >= start;
+    }
+
+    function expiryState(d) {
+      if (!d) return 'none';
+      const x = new Date(d + 'T23:59:59');
+      if (Number.isNaN(x.getTime())) return 'none';
+      const now = new Date();
+      now.setHours(0,0,0,0);
+      const diff = Math.ceil((x - now) / 86400000);
+      if (diff < 0) return 'expired';
+      if (diff <= 7) return 'soon';
+      return 'ok';
+    }
+
+    function inRange(d) {
+      if (range === 'all') return true;
+      if (range === 'today') return isToday(d);
+      if (range === 'week') return isWeek(d);
+      if (range === 'month') return isMonth(d);
+      if (range === 'year') return isYear(d);
+      return true;
+    }
+
+    function getFiltered() {
+      const list = DB.get('purchases', []);
+      return list.filter(p => {
+        const rMatch = inRange(p.date);
+        const tMatch = !typeFilter || (p.type || 'New Product') === typeFilter;
+        const s = `${p.productName || ''} ${p.category || ''} ${p.createdBy || ''}`.toLowerCase();
+        const sMatch = !search || s.includes(search);
+        return rMatch && tMatch && sMatch;
+      });
+    }
+
+    function render() {
+      const rows = getFiltered();
+      const qtyTotal = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+      const amountTotal = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+      const expiring = rows.filter(r => {
+        const st = expiryState(r.expiryDate);
+        return st === 'expired' || st === 'soon';
+      }).length;
+
+      document.getElementById('purchaseStats').innerHTML = [
+        { label: 'Entries', value: rows.length, sub: 'purchase records', accent: 'var(--c-gold)' },
+        { label: 'Total Quantity', value: qtyTotal, sub: 'units added', accent: 'var(--c-info)' },
+        { label: 'Total Amount', value: fmt(amountTotal), sub: 'purchase value', accent: 'var(--c-danger)' },
+        { label: 'Expiry Alerts', value: expiring, sub: 'expired / soon', accent: '#b45309' },
+      ].map(s => `<div class="stat-card" style="--accent:${s.accent}">
+        <div class="stat-card__label">${s.label}</div>
+        <div class="stat-card__value">${s.value}</div>
+        <div class="stat-card__sub">${s.sub}</div>
+      </div>`).join('');
+
+      if (!rows.length) {
+        document.getElementById('purchaseTable').innerHTML = `<div class="empty-state"><div class="empty-state__title">No purchases found</div><div class="empty-state__desc">Try changing date range or search</div></div>`;
+        return;
+      }
+
+      document.getElementById('purchaseTable').innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Product</th>
+              <th>Type</th>
+              <th>Quantity</th>
+              <th>Rate</th>
+              <th>Amount</th>
+              <th>Expiry</th>
+              <th>Added By</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => {
+              const d = new Date(r.date || Date.now());
+              const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+              const timeStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+              const type = r.type || 'New Product';
+              const expiryStr = r.expiryDate ? new Date(r.expiryDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
+              const exState = expiryState(r.expiryDate);
+              const exClass = exState === 'expired' ? 'expiry-expired' : exState === 'soon' ? 'expiry-soon' : '';
+              const exLabel = exState === 'expired' ? ' (EXPIRED)' : exState === 'soon' ? ' (SOON)' : '';
+
+              return `<tr>
+                <td>
+                  <div style="font-weight:600;font-size:12px">${dateStr}</div>
+                  <div class="purchase-meta">${timeStr}</div>
+                </td>
+                <td>
+                  <div style="font-weight:700">${r.productName || '-'}</div>
+                  <div class="purchase-meta">${r.category || '-'} · ${r.unit || 'pcs'}</div>
+                </td>
+                <td><span class="purchase-type ${type === 'Stock Added' ? 'type-stock' : 'type-new'}">${type}</span></td>
+                <td>${Number(r.qty || 0)}</td>
+                <td>${fmt(Number(r.rate || 0))}</td>
+                <td><span style="font-weight:700">${fmt(Number(r.amount || 0))}</span></td>
+                <td><span class="${exClass}">${expiryStr}${exLabel}</span></td>
+                <td>${r.createdBy || '-'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    document.getElementById('purchaseSearch').addEventListener('input', e => {
+      search = e.target.value.toLowerCase().trim();
+      render();
+    });
+
+    document.getElementById('typeFilter').addEventListener('change', e => {
+      typeFilter = e.target.value;
+      render();
+    });
+
+    buildRangeChips();
+    render();
+
+    window.setRange = setRange;
+  </script>
+</body>
+</html>

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Online Orders</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .hero {
+      background: linear-gradient(135deg, #124c5a 0%, #0b6b72 48%, #2f8d8a 100%);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      color: #fff;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      right: -24px;
+      top: -20px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,.25), rgba(255,255,255,0));
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      letter-spacing: -.4px;
+    }
+
+    .hero-sub {
+      font-size: 13px;
+      opacity: .9;
+    }
+
+    .alert-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid #8fd5cf;
+      background: #ecfffb;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+
+    .alert-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0b6b72;
+      box-shadow: 0 0 0 rgba(11,107,114,.6);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(11,107,114,.5); }
+      70% { box-shadow: 0 0 0 12px rgba(11,107,114,0); }
+      100% { box-shadow: 0 0 0 0 rgba(11,107,114,0); }
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .orders-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .order-card {
+      background: var(--c-surface);
+      border: 1px solid var(--c-border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .order-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .order-id {
+      font-family: var(--font-numeric);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--c-brand-mid);
+    }
+
+    .platform-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 3px 10px;
+      border-radius: 99px;
+    }
+
+    .platform-swiggy { background: #fff3e6; color: #d35400; }
+    .platform-zomato { background: #ffecef; color: #c0392b; }
+
+    .order-meta {
+      font-size: 12px;
+      color: var(--c-text-soft);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .order-items {
+      font-size: 12px;
+      color: var(--c-text);
+      margin-bottom: 10px;
+      line-height: 1.5;
+      border: 1px dashed var(--c-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      background: var(--c-cream);
+    }
+
+    .order-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .order-amount {
+      font-family: var(--font-numeric);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--c-text);
+    }
+
+    .order-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+      .orders-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap">
+    <div class="hero anim-fadeup">
+      <div class="hero-title">Online Orders Hub</div>
+      <div class="hero-sub">Track and process incoming orders from Swiggy and Zomato with instant alerts.</div>
+    </div>
+
+    <div class="stat-grid" id="statsGrid"></div>
+
+    <div class="alert-strip">
+      <div class="alert-left">
+        <div class="pulse-dot"></div>
+        <div style="font-size:13px;color:#0b6b72;font-weight:700" id="alertText">No new online order alerts</div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="simulateBtn">Simulate New Order</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="chip-group" id="sourceChips"></div>
+      <div class="chip-group" id="statusChips"></div>
+      <div style="flex:1"></div>
+      <button class="btn btn-secondary btn-sm" id="markAllSeenBtn">Mark Alerts Seen</button>
+    </div>
+
+    <div id="ordersWrap"></div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const user = Auth.require();
+    renderTopNav('online-orders');
+    renderBottomNav('online-orders');
+
+    const SOURCE_OPTIONS = ['All', 'Swiggy', 'Zomato'];
+    const STATUS_OPTIONS = ['All', 'New', 'Accepted', 'Preparing', 'Ready', 'Delivered', 'Rejected'];
+
+    let sourceFilter = 'All';
+    let statusFilter = 'All';
+
+    function ensureOnlineOrders() {
+      const existing = DB.get('onlineOrders', null);
+      if (Array.isArray(existing)) return;
+
+      const sample = [
+        {
+          id: Date.now() - 15000,
+          orderId: 'ONL-1001',
+          source: 'Swiggy',
+          customer: 'Nisha K',
+          phone: '9876543210',
+          items: [
+            { productId: 1, name: 'Butter Croissant', qty: 2, price: 45 },
+            { productId: 3, name: 'Chocolate Muffin', qty: 1, price: 60 },
+          ],
+          total: 150,
+          status: 'New',
+          alertSeen: false,
+          date: new Date(Date.now() - 10 * 60000).toISOString(),
+        },
+        {
+          id: Date.now() - 12000,
+          orderId: 'ONL-1002',
+          source: 'Zomato',
+          customer: 'Arvind M',
+          phone: '9811112233',
+          items: [
+            { productId: 2, name: 'Sourdough Loaf', qty: 1, price: 120 },
+          ],
+          total: 120,
+          status: 'Preparing',
+          alertSeen: true,
+          date: new Date(Date.now() - 38 * 60000).toISOString(),
+        },
+      ];
+      DB.set('onlineOrders', sample);
+    }
+
+    function getOrders() {
+      return DB.get('onlineOrders', []).sort((a, b) => new Date(b.date) - new Date(a.date));
+    }
+
+    function setOrders(list) {
+      DB.set('onlineOrders', list);
+    }
+
+    function createChips(containerId, options, active, onPickName) {
+      document.getElementById(containerId).innerHTML = options.map(o =>
+        `<button class="chip${active===o?' active':''}" onclick="${onPickName}('${o}')">${o}</button>`
+      ).join('');
+    }
+
+    function setSource(v) { sourceFilter = v; render(); }
+    function setStatus(v) { statusFilter = v; render(); }
+
+    function orderStatusBadge(status) {
+      const cls = status === 'New' ? 'badge-red' : status === 'Accepted' ? 'badge-blue' : status === 'Preparing' ? 'badge-gold' : status === 'Ready' ? 'badge-green' : status === 'Delivered' ? 'badge-green' : 'badge-gray';
+      return `<span class="badge ${cls}">${status}</span>`;
+    }
+
+    function filteredOrders() {
+      return getOrders().filter(o => {
+        const srcMatch = sourceFilter === 'All' || o.source === sourceFilter;
+        const stMatch = statusFilter === 'All' || o.status === statusFilter;
+        return srcMatch && stMatch;
+      });
+    }
+
+    function stats(list) {
+      const newCount = list.filter(o => o.status === 'New').length;
+      const activeCount = list.filter(o => ['Accepted', 'Preparing', 'Ready'].includes(o.status)).length;
+      const delivered = list.filter(o => o.status === 'Delivered');
+      const deliveredRevenue = delivered.reduce((s, o) => s + Number(o.total || 0), 0);
+      const totalRevenue = list.reduce((s, o) => s + Number(o.total || 0), 0);
+      return { newCount, activeCount, deliveredRevenue, totalRevenue };
+    }
+
+    function updateStatus(id, nextStatus) {
+      const list = getOrders();
+      const idx = list.findIndex(o => o.id === id);
+      if (idx < 0) return;
+      list[idx].status = nextStatus;
+      list[idx].alertSeen = true;
+      setOrders(list);
+
+      if (nextStatus === 'Accepted') {
+        pushToMainOrders(list[idx]);
+      }
+
+      toast(`Order ${list[idx].orderId} set to ${nextStatus}`, 'success');
+      render();
+    }
+
+    function pushToMainOrders(online) {
+      const currentOrders = DB.get('orders', []);
+      const exists = currentOrders.some(o => o.orderId === online.orderId);
+      if (exists) return;
+
+      const order = {
+        id: Date.now(),
+        orderId: online.orderId,
+        customer: online.customer,
+        phone: online.phone,
+        items: (online.items || []).map(i => ({
+          productId: i.productId,
+          name: i.name,
+          price: i.price,
+          qty: i.qty,
+          subtotal: Number(i.price || 0) * Number(i.qty || 0),
+        })),
+        total: online.total,
+        method: 'Online',
+        status: 'Completed',
+        source: online.source,
+        date: online.date,
+        cashier: user.name,
+      };
+
+      DB.set('orders', [order, ...currentOrders]);
+    }
+
+    function simulateOrder() {
+      const prods = DB.get('products', []);
+      if (!prods.length) {
+        toast('No products available to simulate', 'error');
+        return;
+      }
+
+      const pick = () => prods[Math.floor(Math.random() * prods.length)];
+      const p1 = pick();
+      const p2 = pick();
+      const qty1 = Math.floor(Math.random() * 2) + 1;
+      const qty2 = Math.floor(Math.random() * 2) + 1;
+      const items = [
+        { productId: p1.id, name: p1.name, qty: qty1, price: Number(p1.price || 0) },
+        { productId: p2.id, name: p2.name, qty: qty2, price: Number(p2.price || 0) },
+      ];
+
+      const total = items.reduce((s, i) => s + i.price * i.qty, 0);
+      const list = getOrders();
+      const nextNum = 1000 + list.length + 1;
+      const source = Math.random() > 0.5 ? 'Swiggy' : 'Zomato';
+
+      const o = {
+        id: Date.now(),
+        orderId: 'ONL-' + String(nextNum),
+        source,
+        customer: ['Rahul P', 'Megha D', 'Anita S', 'Karan R'][Math.floor(Math.random() * 4)],
+        phone: '9' + String(Math.floor(Math.random() * 9e8 + 1e8)),
+        items,
+        total,
+        status: 'New',
+        alertSeen: false,
+        date: new Date().toISOString(),
+      };
+
+      setOrders([o, ...list]);
+      toast(`New ${source} order received: ${o.orderId}`, 'info');
+      render();
+    }
+
+    function markAllSeen() {
+      const updated = getOrders().map(o => ({ ...o, alertSeen: true }));
+      setOrders(updated);
+      render();
+    }
+
+    function render() {
+      createChips('sourceChips', SOURCE_OPTIONS, sourceFilter, 'setSource');
+      createChips('statusChips', STATUS_OPTIONS, statusFilter, 'setStatus');
+
+      const all = getOrders();
+      const list = filteredOrders();
+      const s = stats(all);
+      const pendingAlerts = all.filter(o => o.status === 'New' && !o.alertSeen).length;
+
+      document.getElementById('statsGrid').innerHTML = [
+        { label: 'New Alerts', value: pendingAlerts, sub: 'unseen notifications', accent: '#0b6b72' },
+        { label: 'Active Orders', value: s.activeCount, sub: 'accepted/preparing/ready', accent: 'var(--c-warn)' },
+        { label: 'Delivered Revenue', value: fmt(s.deliveredRevenue), sub: 'completed online sales', accent: 'var(--c-success)' },
+        { label: 'Total Online Revenue', value: fmt(s.totalRevenue), sub: `${all.length} orders`, accent: 'var(--c-gold)' },
+      ].map(x => `<div class="stat-card" style="--accent:${x.accent}">
+        <div class="stat-card__label">${x.label}</div>
+        <div class="stat-card__value">${x.value}</div>
+        <div class="stat-card__sub">${x.sub}</div>
+      </div>`).join('');
+
+      document.getElementById('alertText').textContent = pendingAlerts
+        ? `${pendingAlerts} new online order alert${pendingAlerts > 1 ? 's' : ''}`
+        : 'No new online order alerts';
+
+      if (!list.length) {
+        document.getElementById('ordersWrap').innerHTML = `<div class="empty-state card card-padded"><div class="empty-state__title">No online orders found</div><div class="empty-state__desc">Try another filter or simulate a new order</div></div>`;
+        return;
+      }
+
+      document.getElementById('ordersWrap').innerHTML = `<div class="orders-list">${list.map(o => {
+        const d = new Date(o.date);
+        const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        const timeStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="order-card${o.status==='New' && !o.alertSeen ? ' anim-fadeup' : ''}">
+          <div class="order-head">
+            <div class="order-id">${o.orderId}</div>
+            <span class="platform-badge ${o.source === 'Swiggy' ? 'platform-swiggy' : 'platform-zomato'}">${o.source}</span>
+          </div>
+          <div class="order-meta">${o.customer} • ${o.phone || 'No phone'} • ${dateStr} ${timeStr}</div>
+          <div class="order-items">${(o.items || []).map(i => `${i.name} × ${i.qty}`).join('<br>')}</div>
+          <div class="order-foot">
+            <div class="order-amount">${fmt(o.total)}</div>
+            ${orderStatusBadge(o.status)}
+          </div>
+          <div class="order-actions">
+            ${o.status === 'New' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus(${o.id},'Accepted')">Accept</button><button class="btn btn-danger btn-sm" onclick="updateStatus(${o.id},'Rejected')">Reject</button>` : ''}
+            ${o.status === 'Accepted' ? `<button class="btn btn-secondary btn-sm" onclick="updateStatus(${o.id},'Preparing')">Preparing</button>` : ''}
+            ${o.status === 'Preparing' ? `<button class="btn btn-secondary btn-sm" onclick="updateStatus(${o.id},'Ready')">Mark Ready</button>` : ''}
+            ${o.status === 'Ready' ? `<button class="btn btn-primary btn-sm" onclick="updateStatus(${o.id},'Delivered')">Delivered</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    document.getElementById('simulateBtn').addEventListener('click', simulateOrder);
+    document.getElementById('markAllSeenBtn').addEventListener('click', markAllSeen);
+
+    ensureOnlineOrders();
+    render();
+
+    window.setSource = setSource;
+    window.setStatus = setStatus;
+    window.updateStatus = updateStatus;
+  </script>
+</body>
+</html>

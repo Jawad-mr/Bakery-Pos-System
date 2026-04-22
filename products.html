@@ -39,7 +39,6 @@
     }
     .product-card__ribbon.warn { background: var(--c-warn); }
 
-    .product-card__icon { font-size: 42px; margin-bottom: 10px; line-height: 1; }
     .product-card__name { font-size: 15px; font-weight: 700; color: var(--c-text); margin-bottom: 4px; }
     .product-card__cat {
       display: inline-block;
@@ -67,6 +66,7 @@
       color: var(--c-gold);
     }
     .product-card__per { font-size: 12px; color: var(--c-text-soft); }
+    .product-card__cost { font-size: 12px; color: var(--c-text-soft); margin-bottom: 8px; }
 
     .product-card__stock-row {
       display: flex;
@@ -98,6 +98,7 @@
     .stock-bar__fill.danger { background: var(--c-danger); }
 
     .product-card__actions { display: flex; gap: 8px; }
+    .badge-inline { margin-left: 6px; }
 
     /* View toggle */
     .view-toggle { display: flex; gap: 4px; }
@@ -116,26 +117,6 @@
 
     /* List view */
     .product-list-view { display: flex; flex-direction: column; gap: 0; }
-
-    /* Modal form */
-    .emoji-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 6px;
-    }
-    .emoji-opt {
-      width: 38px; height: 38px;
-      border-radius: var(--radius-sm);
-      border: 1.5px solid var(--c-border);
-      background: var(--c-cream);
-      font-size: 20px;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
-      transition: all var(--trans-fast);
-    }
-    .emoji-opt.selected { border-color: var(--c-gold); background: var(--c-gold-pale); }
-    .emoji-opt:hover { border-color: var(--c-gold); }
 
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
@@ -184,6 +165,16 @@
     .confirm-box__title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-bottom: 6px; }
     .confirm-box__desc { font-size: 13px; color: var(--c-text-soft); margin-bottom: 20px; }
     .confirm-box__btns { display: flex; gap: 10px; }
+
+    .restock-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .restock-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -192,7 +183,7 @@
   <div class="page-wrap">
     <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:12px">
       <div>
-        <div class="page-title">🍞 Products</div>
+        <div class="page-title">Products</div>
         <div class="page-subtitle">Manage your bakery's product catalogue</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
@@ -210,7 +201,6 @@
     <!-- Toolbar -->
     <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
       <div class="search-wrap" style="max-width:240px">
-        <span class="search-icon">🔍</span>
         <input type="text" class="form-control" id="prodSearch" placeholder="Search products…">
       </div>
       <div class="chip-group" id="catChips"></div>
@@ -220,6 +210,7 @@
         <option value="low">Low Stock (≤15)</option>
         <option value="critical">Critical (≤5)</option>
         <option value="oos">Out of Stock</option>
+        <option value="expiring">Expiring Soon (≤7 days)</option>
       </select>
     </div>
 
@@ -265,13 +256,17 @@
           <input type="number" class="form-control" id="fPrice" placeholder="0" min="0">
         </div>
         <div class="form-group">
+          <label class="form-label">Making Cost (₹)</label>
+          <input type="number" class="form-control" id="fMakingCost" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
           <label class="form-label">Stock Quantity</label>
           <input type="number" class="form-control" id="fStock" placeholder="0" min="0">
         </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Product Icon</label>
-        <div class="emoji-grid" id="emojiGrid"></div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Expiry Date</label>
+          <input type="date" class="form-control" id="fExpiry">
+        </div>
       </div>
       <div style="display:flex;gap:10px;margin-top:16px">
         <button class="btn btn-primary" style="flex:1" id="saveProductBtn">Save Product</button>
@@ -293,37 +288,54 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="restockModal">
+    <div class="modal" style="max-width:520px">
+      <div class="modal-header">
+        <div class="modal-title">Add Quantity</div>
+        <button class="modal-close" onclick="closeRestockModal()">✕</button>
+      </div>
+      <div class="text-sm text-soft" id="restockProductName" style="margin-bottom:14px"></div>
+      <div class="restock-grid">
+        <div class="form-group">
+          <label class="form-label">Quantity to Add</label>
+          <input type="number" class="form-control" id="rQty" min="1" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rate (₹)</label>
+          <input type="number" class="form-control" id="rRate" min="0" placeholder="0">
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Expiry Date</label>
+          <input type="date" class="form-control" id="rExpiry">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="btn btn-primary" style="flex:1" id="saveRestockBtn">Add to Stock</button>
+        <button class="btn btn-ghost" onclick="closeRestockModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="bottomnav" id="bottomnav"></nav>
 
   <script src="js/shared.js"></script>
   <script>
     const user = Auth.require();
     renderTopNav('products');
-    renderBottomNav('products');
+    renderBottomNav('more');
 
     const isAdmin = user.role === 'Admin';
     if (!isAdmin) {
       document.getElementById('addProductBtn').style.display='none';
     }
 
-    const EMOJIS = ['🥐','🍞','🧁','🍩','🥖','🫐','🥧','🍫','🎂','🍰','🥮','🍪','🍮','🧇','🥞','🫓','🌮','🫔','🧆','🧀','🥯','🍌','🍋','☕','🧋','🥛'];
-    let selectedEmoji = '🥐';
     let editingId = null;
     let viewMode = 'grid';
     let catFilter = 'All';
     let search = '';
     let stockFilter = '';
     let pendingDeleteId = null;
-
-    // Emoji grid
-    document.getElementById('emojiGrid').innerHTML = EMOJIS.map(e =>
-      `<button class="emoji-opt${e===selectedEmoji?' selected':''}" onclick="selectEmoji('${e}')">${e}</button>`
-    ).join('');
-
-    function selectEmoji(e) {
-      selectedEmoji = e;
-      document.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('selected', b.textContent===e));
-    }
+    let restockId = null;
 
     // Category chips
     function buildCatChips() {
@@ -350,15 +362,45 @@
       return prods.filter(p => {
         const cMatch = catFilter==='All'||p.category===catFilter;
         const sMatch = !search||p.name.toLowerCase().includes(search)||p.category.toLowerCase().includes(search);
+        const exp = expiryState(p.expiryDate);
         const stMatch = stockFilter===''||
           (stockFilter==='low'&&p.stock<=15)||
           (stockFilter==='critical'&&p.stock<=5)||
-          (stockFilter==='oos'&&p.stock<=0);
+          (stockFilter==='oos'&&p.stock<=0)||
+          (stockFilter==='expiring'&&(exp==='expired'||exp==='soon'));
         return cMatch && sMatch && stMatch;
       });
     }
 
     function stockClass(s) { return s<=0?'danger':s<=5?'danger':s<=15?'warn':'ok'; }
+    function fmtExpiry(d) {
+      if (!d) return 'N/A';
+      const x = new Date(d);
+      if (Number.isNaN(x.getTime())) return d;
+      return x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+    function expiryState(d) {
+      if (!d) return 'none';
+      const x = new Date(d + 'T23:59:59');
+      if (Number.isNaN(x.getTime())) return 'none';
+      const now = new Date();
+      now.setHours(0,0,0,0);
+      const diff = Math.ceil((x - now) / 86400000);
+      if (diff < 0) return 'expired';
+      if (diff <= 7) return 'soon';
+      return 'ok';
+    }
+    function expiryBadge(d) {
+      const s = expiryState(d);
+      if (s === 'expired') return '<span class="badge badge-red badge-inline">EXPIRED</span>';
+      if (s === 'soon') return '<span class="badge badge-gold badge-inline">EXPIRING SOON</span>';
+      return '';
+    }
+    function earlierDate(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      return new Date(a) <= new Date(b) ? a : b;
+    }
     function stockPct(p, s) {
       const maxStock = Math.max(...DB.get('products',[]).map(x=>x.stock), 100);
       return Math.round((s/maxStock)*100);
@@ -370,16 +412,20 @@
       const purchases = DB.get('purchases', []);
       const todayPurchases = purchases.filter(p => isToday(p.date));
       const todayPurchaseAmount = todayPurchases.reduce((s,p)=>s + Number(p.amount || 0), 0);
+      const expiringCount = allProds.filter(p => {
+        const st = expiryState(p.expiryDate);
+        return st === 'expired' || st === 'soon';
+      }).length;
 
       document.getElementById('productStats').innerHTML = [
-        { label:'Total Products',    value: allProds.length,                             sub:'in catalogue',        icon:'🍞', accent:'var(--c-gold)' },
-        { label:"Today's Purchases", value: todayPurchases.length,                      sub:'entries added today', icon:'🛒', accent:'var(--c-info)' },
-        { label:'Purchase Amount',   value: fmt(todayPurchaseAmount),                     sub:'today total',         icon:'💳', accent:'var(--c-danger)' },
-        { label:'Low Stock',         value: allProds.filter(p=>p.stock<=15&&p.stock>0).length,  sub:'need restocking',    icon:'⚠️', accent:'var(--c-warn)' },
-        { label:'Out of Stock',      value: allProds.filter(p=>p.stock<=0).length,       sub:'unavailable items',   icon:'❌', accent:'var(--c-danger)' },
-        { label:'Categories',        value: new Set(allProds.map(p=>p.category)).size,   sub:'product categories',  icon:'🏷️', accent:'#8b5cf6' },
+        { label:'Total Products',    value: allProds.length,                             sub:'in catalogue',        accent:'var(--c-gold)' },
+        { label:"Today's Purchases", value: todayPurchases.length,                      sub:'entries added today', accent:'var(--c-info)' },
+        { label:'Purchase Amount',   value: fmt(todayPurchaseAmount),                     sub:'today total',         accent:'var(--c-danger)' },
+        { label:'Low Stock',         value: allProds.filter(p=>p.stock<=15&&p.stock>0).length,  sub:'need restocking',    accent:'var(--c-warn)' },
+        { label:'Expiry Alerts',     value: expiringCount,                                sub:'expired / soon',      accent:'#b45309' },
+        { label:'Out of Stock',      value: allProds.filter(p=>p.stock<=0).length,       sub:'unavailable items',   accent:'var(--c-danger)' },
+        { label:'Categories',        value: new Set(allProds.map(p=>p.category)).size,   sub:'product categories',  accent:'#8b5cf6' },
       ].map(s=>`<div class="stat-card" style="--accent:${s.accent}">
-        <div class="stat-card__icon">${s.icon}</div>
         <div class="stat-card__label">${s.label}</div>
         <div class="stat-card__value">${s.value}</div>
         <div class="stat-card__sub">${s.sub}</div>
@@ -396,23 +442,25 @@
           const pct = Math.min(100, Math.round(p.stock/80*100));
           const oos = p.stock<=0;
           const low = p.stock<=15;
+          const expState = expiryState(p.expiryDate);
           return `<div class="product-card${oos?' out-of-stock':low?' low-stock':''}">
-            ${oos?`<div class="product-card__ribbon">Out of Stock</div>`:low&&p.stock>0?`<div class="product-card__ribbon warn">Low Stock</div>`:''}
-            <div class="product-card__icon">${p.img}</div>
+            ${oos?`<div class="product-card__ribbon">Out of Stock</div>`:expState==='expired'?`<div class="product-card__ribbon">Expired</div>`:expState==='soon'?`<div class="product-card__ribbon warn">Expiring Soon</div>`:low&&p.stock>0?`<div class="product-card__ribbon warn">Low Stock</div>`:''}
             <div class="product-card__name">${p.name}</div>
             <span class="product-card__cat">${p.category}</span>
             <div class="product-card__price-row">
               <span class="product-card__price">${fmt(p.price)}</span>
               <span class="product-card__per">/ ${p.unit||'pcs'}</span>
             </div>
+            <div class="product-card__cost">Making Cost: ${fmt(p.makingCost || 0)}</div>
             <div class="product-card__stock-row">
               <span class="product-card__stock-label">Stock</span>
               <span class="stock-val ${sc}">${p.stock} ${p.unit||'pcs'}</span>
             </div>
             <div class="stock-bar"><div class="stock-bar__fill ${sc}" style="width:${pct}%"></div></div>
             ${isAdmin?`<div class="product-card__actions">
-              <button class="btn btn-secondary btn-sm" style="flex:1" onclick="openModal(${p.id})">✏️ Edit</button>
-              <button class="btn btn-danger btn-sm" onclick="confirmDelete(${p.id},'${p.name}')">🗑️</button>
+              <button class="btn btn-secondary btn-sm" style="flex:1" onclick="openModal(${p.id})">Edit</button>
+              <button class="btn btn-secondary btn-sm" style="flex:1" onclick="openRestockModal(${p.id})">+ Qty</button>
+              <button class="btn btn-danger btn-sm" onclick="confirmDelete(${p.id},'${p.name}')">Delete</button>
             </div>`:`<div style="text-align:center;font-size:11px;color:var(--c-text-soft);margin-top:4px">View only</div>`}
           </div>`;
         }).join('')}</div>`;
@@ -421,19 +469,20 @@
         document.getElementById('productContainer').innerHTML = `<div class="table-wrap">
           <table class="table">
             <thead><tr>
-              <th></th><th>Product</th><th>Category</th><th>Price</th>
+              <th>Product</th><th>Category</th><th>Price</th><th>Making Cost</th>
               <th>Stock</th>${isAdmin?'<th>Actions</th>':''}
             </tr></thead>
             <tbody>${filtered.map(p=>{
               const sc=stockClass(p.stock);
               return `<tr>
-                <td style="font-size:28px;padding:12px 16px;width:50px">${p.img}</td>
                 <td><div style="font-weight:700;font-size:14px">${p.name}</div><div style="font-size:11px;color:var(--c-text-soft)">${p.unit||'pcs'}</div></td>
                 <td><span class="badge badge-gold">${p.category}</span></td>
                 <td><span style="font-family:var(--font-display);font-size:16px;font-weight:700;color:var(--c-gold)">${fmt(p.price)}</span></td>
+                <td><span style="font-family:var(--font-display);font-size:15px;font-weight:700;color:var(--c-text-mid)">${fmt(p.makingCost || 0)}</span></td>
                 <td><span class="stock-val ${sc}">${p.stock}</span>${p.stock<=5?`<span class="badge badge-red" style="margin-left:6px">CRITICAL</span>`:p.stock<=15?`<span class="badge badge-gold" style="margin-left:6px">LOW</span>`:''}</td>
                 ${isAdmin?`<td><div style="display:flex;gap:6px">
                   <button class="btn btn-secondary btn-sm" onclick="openModal(${p.id})">Edit</button>
+                  <button class="btn btn-secondary btn-sm" onclick="openRestockModal(${p.id})">+ Qty</button>
                   <button class="btn btn-danger btn-sm" onclick="confirmDelete(${p.id},'${p.name}')">Delete</button>
                 </div></td>`:''}
               </tr>`;
@@ -454,34 +503,102 @@
         document.getElementById('fName').value = p.name;
         document.getElementById('fCat').value = p.category;
         document.getElementById('fPrice').value = p.price;
+        document.getElementById('fMakingCost').value = p.makingCost ?? '';
         document.getElementById('fStock').value = p.stock;
         document.getElementById('fUnit').value = p.unit||'pcs';
-        selectEmoji(p.img||'🥐');
+        document.getElementById('fExpiry').value = p.expiryDate || '';
       } else {
         document.getElementById('fName').value='';
         document.getElementById('fPrice').value='';
+        document.getElementById('fMakingCost').value='';
         document.getElementById('fStock').value='';
-        selectEmoji('🥐');
+        const d = new Date();
+        d.setDate(d.getDate() + 30);
+        document.getElementById('fExpiry').value = d.toISOString().slice(0, 10);
       }
       document.getElementById('productModal').classList.add('open');
     }
 
     function closeModal() { document.getElementById('productModal').classList.remove('open'); }
 
+    function openRestockModal(id) {
+      if (!isAdmin) { toast('Admin access required','error'); return; }
+      const p = DB.get('products', []).find(x => x.id === id);
+      if (!p) return;
+      restockId = id;
+      document.getElementById('restockProductName').textContent = `Product: ${p.name}`;
+      document.getElementById('rQty').value = '';
+      document.getElementById('rRate').value = p.price;
+      const d = new Date();
+      d.setDate(d.getDate() + 30);
+      document.getElementById('rExpiry').value = d.toISOString().slice(0, 10);
+      document.getElementById('restockModal').classList.add('open');
+    }
+
+    function closeRestockModal() {
+      document.getElementById('restockModal').classList.remove('open');
+      restockId = null;
+    }
+
+    function saveRestock() {
+      if (!restockId) return;
+      const qty = parseInt(document.getElementById('rQty').value, 10);
+      const rate = parseFloat(document.getElementById('rRate').value);
+      const expiryDate = document.getElementById('rExpiry').value;
+      if (!qty || qty < 1 || Number.isNaN(rate) || rate < 0 || !expiryDate) {
+        toast('Enter valid quantity, rate and expiry date', 'error');
+        return;
+      }
+
+      const prods = DB.get('products', []);
+      const idx = prods.findIndex(p => p.id === restockId);
+      if (idx < 0) return;
+      const p = prods[idx];
+      prods[idx] = {
+        ...p,
+        stock: Number(p.stock || 0) + qty,
+        expiryDate: earlierDate(p.expiryDate, expiryDate),
+      };
+      DB.set('products', prods);
+
+      const purchases = DB.get('purchases', []);
+      purchases.unshift({
+        id: 'PUR-' + Date.now(),
+        productId: p.id,
+        productName: p.name,
+        category: p.category,
+        qty,
+        unit: p.unit || 'pcs',
+        rate,
+        amount: qty * rate,
+        type: 'Stock Added',
+        expiryDate,
+        date: new Date().toISOString(),
+        createdBy: user.name,
+      });
+      DB.set('purchases', purchases);
+
+      toast('Quantity added and purchase logged', 'success');
+      closeRestockModal();
+      render();
+    }
+
     document.getElementById('saveProductBtn').addEventListener('click', () => {
       const name  = document.getElementById('fName').value.trim();
       const cat   = document.getElementById('fCat').value;
       const price = parseFloat(document.getElementById('fPrice').value);
+      const makingCost = parseFloat(document.getElementById('fMakingCost').value);
       const stock = parseInt(document.getElementById('fStock').value);
       const unit  = document.getElementById('fUnit').value;
-      if (!name || isNaN(price) || isNaN(stock)) { toast('Please fill all required fields','error'); return; }
+      const expiryDate = document.getElementById('fExpiry').value;
+      if (!name || isNaN(price) || isNaN(makingCost) || isNaN(stock) || !expiryDate) { toast('Please fill all required fields','error'); return; }
       const prods = DB.get('products', []);
       if (editingId) {
-        DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,stock,unit,img:selectedEmoji}:p));
+        DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,makingCost,stock,unit,expiryDate}:p));
         toast('Product updated!','success');
       } else {
         const productId = Date.now();
-        const newProduct = { id: productId, name, category:cat, price, stock, unit, img:selectedEmoji };
+        const newProduct = { id: productId, name, category:cat, price, makingCost, stock, unit, expiryDate, img:'' };
         DB.set('products', [...prods, newProduct]);
 
         const purchases = DB.get('purchases', []);
@@ -494,9 +611,11 @@
           unit,
           rate: price,
           amount: price * stock,
+          type: 'New Product',
+          expiryDate,
           date: new Date().toISOString(),
           createdBy: user.name,
-          img: selectedEmoji,
+          img: '',
         };
         DB.set('purchases', [purchaseEntry, ...purchases]);
         toast('Product added!','success');
@@ -520,9 +639,13 @@
     });
 
     document.getElementById('productModal').addEventListener('click', e => { if(e.target===document.getElementById('productModal')) closeModal(); });
+    document.getElementById('restockModal').addEventListener('click', e => { if(e.target===document.getElementById('restockModal')) closeRestockModal(); });
+    document.getElementById('saveRestockBtn').addEventListener('click', saveRestock);
 
     buildCatChips();
     render();
+
+    window.openRestockModal = openRestockModal;
   </script>
 </body>
 </html>

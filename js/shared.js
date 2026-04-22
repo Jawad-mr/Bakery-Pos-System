@@ -25,6 +25,11 @@ const DEMO_USERS = [
   { id: 3, name: "Ravi Kumar",      email: "staff@sweetcrumb.in",   password: "staff123",  role: "Staff",   initials: "RK" },
 ];
 
+const DEFAULT_BAKERY_CONFIG = {
+  name: 'Sweet Crumb Bakery',
+  logo: '🥐',
+};
+
 const CUST_NAMES = ["Ananya K.", "Ravi M.", "Sneha P.", "Walk-in", "Ibrahim H.", "Priya S.", "Kiran N.", "Meera V.", "Arun T.", "Divya R."];
 
 // ─── STATE MANAGEMENT ─────────────────────────────────────────────────────────
@@ -44,6 +49,7 @@ function initDB() {
     DB.set('orders', generateDemoOrders(SEED_PRODUCTS));
     DB.set('purchases', []);
     DB.set('bills', []);
+    DB.set('bakeryConfig', DEFAULT_BAKERY_CONFIG);
     DB.set('initialized', true);
   }
 
@@ -55,6 +61,37 @@ function initDB() {
   if (!Array.isArray(DB.get('bills', null))) {
     DB.set('bills', []);
   }
+
+  // Backfill expiry dates for existing products.
+  const prods = DB.get('products', []);
+  if (Array.isArray(prods) && prods.length) {
+    const normalizedProducts = prods.map(p => {
+      const next = { ...p };
+      if (!next.expiryDate) {
+        const d = new Date();
+        d.setDate(d.getDate() + 30);
+        next.expiryDate = d.toISOString().slice(0, 10);
+      }
+      if (next.makingCost === undefined || next.makingCost === null || Number.isNaN(Number(next.makingCost))) {
+        next.makingCost = Math.max(0, Math.round(Number(next.price || 0) * 0.6));
+      }
+      return next;
+    });
+    DB.set('products', normalizedProducts);
+  }
+
+  const cfg = DB.get('bakeryConfig', null);
+  if (!cfg || typeof cfg !== 'object') {
+    DB.set('bakeryConfig', DEFAULT_BAKERY_CONFIG);
+  }
+}
+
+function getBakeryConfig() {
+  const cfg = DB.get('bakeryConfig', DEFAULT_BAKERY_CONFIG);
+  return {
+    name: (cfg?.name || DEFAULT_BAKERY_CONFIG.name).trim(),
+    logo: (cfg?.logo || DEFAULT_BAKERY_CONFIG.logo).trim(),
+  };
 }
 
 function generateDemoOrders(products) {
@@ -143,6 +180,7 @@ const isMonth = d => { const x = new Date(d), n = new Date(); return x.getMonth(
 const isYear  = d => new Date(d).getFullYear() === new Date().getFullYear();
 const genId   = () => 'ORD-' + String(Date.now()).slice(-6);
 const today   = () => new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+const escapeHtml = str => String(str).replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
 // ─── TOAST ────────────────────────────────────────────────────────────────────
 function toast(msg, type = 'info', dur = 3000) {
@@ -162,7 +200,13 @@ function toast(msg, type = 'info', dur = 3000) {
 
 // ─── PRINT BILL ───────────────────────────────────────────────────────────────
 function printBill(order) {
-  const shop = 'Sweet Crumb Bakery';
+  const shopCfg = getBakeryConfig();
+  const shop = shopCfg.name;
+  const logo = shopCfg.logo || '🥐';
+  const logoIsImage = /^https?:\/\//i.test(logo) || /^data:image\//i.test(logo);
+  const logoBlock = logoIsImage
+    ? `<img src="${escapeHtml(logo)}" alt="Logo" style="height:20px;vertical-align:middle;border-radius:5px">`
+    : escapeHtml(logo);
   const w = window.open('', '_blank', 'width=370,height=650');
   w.document.write(`<!DOCTYPE html><html><head><title>Receipt #${order.orderId}</title>
   <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Courier New',monospace;font-size:13px;padding:24px;max-width:320px;margin:auto}
@@ -174,7 +218,7 @@ function printBill(order) {
   .info{font-size:11px;color:#555;margin-bottom:3px}
   .footer{text-align:center;font-size:11px;color:#888;margin-top:16px}
   </style></head><body>
-  <h2>🥐 ${shop}</h2>
+  <h2>${logoBlock} ${escapeHtml(shop)}</h2>
   <p class="sub">Fresh from our oven to your table</p>
   <hr/>
   <div class="row"><span>${order.orderId}</span><span>${new Date(order.date).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span></div>
@@ -190,16 +234,30 @@ function printBill(order) {
 // ─── NAV RENDER ───────────────────────────────────────────────────────────────
 function renderTopNav(activePage) {
   const user = Auth.getUser();
+  const bakery = getBakeryConfig();
+  const logoIsImage = /^https?:\/\//i.test(bakery.logo) || /^data:image\//i.test(bakery.logo);
+  const safeLogo = escapeHtml(bakery.logo || '🥐');
+  const brandName = bakery.name.replace(/\s+Bakery$/i, '').trim() || 'Sweet Crumb';
+  const firstWord = brandName.split(' ')[0] || 'Sweet';
+  const restName = brandName.slice(firstWord.length).trim();
+  const logoMarkup = logoIsImage
+    ? `<img src="${safeLogo}" alt="Logo" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`
+    : safeLogo;
   const pages = {
     home: 'Dashboard',
     billing: 'Billing',
+    'online-orders': 'Online Orders',
+    more: 'More',
     orders: 'Orders',
     products: 'Products',
+    purchases: 'Purchases',
+    metrics: 'Metrics',
+    settings: 'Settings',
   };
   const html = `
     <a class="topnav__brand" href="home.html">
-      <div class="topnav__logo">🥐</div>
-      <span class="topnav__name">Sweet<span>Crumb</span></span>
+      <div class="topnav__logo">${logoMarkup}</div>
+      <span class="topnav__name">${escapeHtml(firstWord)}${restName ? `<span>${escapeHtml(restName)}</span>` : ''}</span>
     </a>
     <div class="topnav__spacer"></div>
     <span class="topnav__page-title">${pages[activePage]||''}</span>
@@ -221,8 +279,13 @@ function renderTopNav(activePage) {
           </div>
           <a href="home.html">🏠 Dashboard</a>
           <a href="billing.html">🧾 Billing</a>
+          <a href="online_orders.html">📲 Online Orders</a>
+          <a href="more.html">☰ More</a>
           <a href="orders.html">📦 Orders</a>
           <a href="products.html">🍞 Products</a>
+          <a href="purchases.html">🛒 Purchases</a>
+          ${Auth.can('Admin') ? '<a href="metrics.html">📈 Metrics</a>' : ''}
+          ${Auth.can('Admin') ? '<a href="settings.html">⚙️ Settings</a>' : ''}
           <div class="divider" style="margin:6px 0"></div>
           <button class="dd-item dd-danger" id="logoutBtn">🚪 Sign Out</button>
         </div>
@@ -251,15 +314,27 @@ function renderTopNav(activePage) {
 }
 
 function renderBottomNav(activePage) {
+  const iconSvg = id => {
+    const icons = {
+      home: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg>`,
+      billing: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>`,
+      metrics: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4"/><path d="M12 16v-7"/><path d="M16 16v-10"/></svg>`,
+      online: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 6.5h4"/><path d="M9.5 18h5"/><path d="m3.5 8 2.5 2.5L8.5 8"/><path d="m15.5 12 2.5 2.5 2.5-2.5"/></svg>`,
+      more: `<svg class="nav-svg" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>`,
+    };
+    return icons[id] || icons.more;
+  };
+
   const items = [
-    { id: 'home',     href: 'home.html',     icon: '🏠', label: 'Home' },
-    { id: 'billing',  href: 'billing.html',  icon: '🧾', label: 'Billing' },
-    { id: 'orders',   href: 'orders.html',   icon: '📦', label: 'Orders' },
-    { id: 'products', href: 'products.html', icon: '🍞', label: 'Products' },
+    { id: 'home',          href: 'home.html',          iconId: 'home', label: 'Home' },
+    { id: 'billing',       href: 'billing.html',       iconId: 'billing', label: 'Billing' },
+    { id: 'metrics',       href: 'metrics.html',       iconId: 'metrics', label: 'Metrics' },
+    { id: 'online-orders', href: 'online_orders.html', iconId: 'online', label: 'Online' },
+    { id: 'more',          href: 'more.html',          iconId: 'more', label: 'More' },
   ];
   const html = items.map(i => `
     <a href="${i.href}" class="bottomnav__item ${activePage===i.id?'active':''}">
-      <span class="bottomnav__icon">${i.icon}</span>
+      <span class="bottomnav__icon" aria-hidden="true">${iconSvg(i.iconId)}</span>
       <span class="bottomnav__label">${i.label}</span>
     </a>`).join('');
   const nav = document.getElementById('bottomnav');

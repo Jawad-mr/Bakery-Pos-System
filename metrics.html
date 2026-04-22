@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Metrics</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .hero {
+      background: linear-gradient(140deg, var(--c-brand-mid) 0%, var(--c-brand-soft) 55%, #7a4a1e 100%);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      color: #fff;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      right: -30px;
+      top: -30px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0));
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      letter-spacing: -.4px;
+    }
+
+    .hero-sub {
+      font-size: 13px;
+      opacity: .84;
+    }
+
+    .metrics-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--c-text);
+      margin-bottom: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .statement-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--c-border-soft);
+      font-size: 13px;
+    }
+
+    .statement-row:last-child { border-bottom: none; }
+    .statement-row .label { color: var(--c-text-soft); }
+    .statement-row .value {
+      font-family: var(--font-numeric);
+      font-weight: 700;
+      color: var(--c-text);
+    }
+
+    .statement-row.total .label,
+    .statement-row.total .value {
+      color: var(--c-brand-mid);
+      font-size: 15px;
+    }
+
+    .split-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .split-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border-soft);
+      background: var(--c-cream);
+      font-size: 13px;
+    }
+
+    .split-item strong {
+      font-family: var(--font-numeric);
+      color: var(--c-text);
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .top-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .top-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--c-border-soft);
+      background: var(--c-cream);
+    }
+
+    .top-item__name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--c-text);
+    }
+
+    .top-item__meta {
+      font-size: 11px;
+      color: var(--c-text-soft);
+      margin-top: 2px;
+    }
+
+    .top-item__val {
+      font-family: var(--font-numeric);
+      font-weight: 700;
+      color: var(--c-text);
+      white-space: nowrap;
+    }
+
+    .note-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border: 1px dashed var(--c-border);
+      border-radius: var(--radius-sm);
+      background: var(--c-cream);
+      font-size: 12px;
+      color: var(--c-text-soft);
+      line-height: 1.45;
+    }
+
+    .expense-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .guard-wrap {
+      max-width: 680px;
+      margin: 80px auto;
+    }
+
+    @media (max-width: 1100px) {
+      .summary-grid,
+      .chart-grid,
+      .analysis-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .expense-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .expense-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap" id="metricsPage">
+    <div class="hero anim-fadeup">
+      <div class="hero-title">Business Metrics</div>
+      <div class="hero-sub">Analyze profit, loss, trends, and performance across daily, weekly, monthly, and all-time windows.</div>
+    </div>
+
+    <div class="metrics-toolbar">
+      <div class="chip-group" id="rangeChips"></div>
+    </div>
+
+    <div class="stat-grid" id="kpiGrid"></div>
+
+    <div class="summary-grid">
+      <div class="card card-padded">
+        <div class="section-title" id="statementTitle">Profit & Loss</div>
+        <div id="statementBody"></div>
+        <div class="note-box" id="formulaNote"></div>
+      </div>
+
+      <div class="card card-padded">
+        <div class="section-title">Payment Split</div>
+        <div class="split-list" id="paymentSplit"></div>
+      </div>
+    </div>
+
+    <div class="card card-padded" style="margin-bottom:16px">
+      <div class="section-title">Monthly Expense Setup</div>
+      <div class="expense-grid">
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Month</label>
+          <input type="month" class="form-control" id="expenseMonth">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Rent</label>
+          <input type="number" class="form-control" id="expRent" min="0" value="0">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Electricity</label>
+          <input type="number" class="form-control" id="expElectricity" min="0" value="0">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Salary</label>
+          <input type="number" class="form-control" id="expSalary" min="0" value="0">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label">Other Expense</label>
+          <input type="number" class="form-control" id="expOther" min="0" value="0">
+        </div>
+      </div>
+      <div class="flex" style="justify-content:flex-end;margin-top:12px">
+        <button class="btn btn-primary" id="saveExpenseBtn">Save Monthly Expenses</button>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="card card-padded">
+        <div class="section-title">Revenue Trend</div>
+        <div id="revenueTrendChart"></div>
+      </div>
+
+      <div class="card card-padded">
+        <div class="section-title">Profit Trend</div>
+        <div id="profitTrendChart"></div>
+      </div>
+    </div>
+
+    <div class="analysis-grid">
+      <div class="card card-padded">
+        <div class="section-title">Top Products (Revenue)</div>
+        <div class="top-list" id="topRevenueList"></div>
+      </div>
+
+      <div class="card card-padded">
+        <div class="section-title">Top Products (Profit)</div>
+        <div class="top-list" id="topProfitList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-wrap guard-wrap hidden" id="guardView">
+    <div class="role-guard">
+      <div class="role-guard__icon">🔒</div>
+      <div class="role-guard__title">Admin Only</div>
+      Metrics access is allowed only for Admin users.
+    </div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const currentUser = Auth.require();
+    renderTopNav('metrics');
+    renderBottomNav('metrics');
+
+    if (!Auth.can('Admin')) {
+      document.getElementById('metricsPage').classList.add('hidden');
+      document.getElementById('guardView').classList.remove('hidden');
+      toast('Admin access required', 'error');
+      setTimeout(() => { window.location.href = 'home.html'; }, 1200);
+    }
+
+    let range = 'daily';
+    let expenseMonth = new Date().toISOString().slice(0, 7);
+
+    const rangeOptions = [
+      { id: 'daily', label: 'Daily' },
+      { id: 'weekly', label: 'Weekly' },
+      { id: 'monthly', label: 'Monthly' },
+      { id: 'all', label: 'All Time' },
+    ];
+
+    function buildRangeChips() {
+      document.getElementById('rangeChips').innerHTML = rangeOptions.map(r =>
+        `<button class="chip${range===r.id?' active':''}" onclick="setRange('${r.id}')">${r.label}</button>`
+      ).join('');
+    }
+
+    function setRange(r) {
+      range = r;
+      buildRangeChips();
+      render();
+    }
+
+    function rangeBounds() {
+      const now = new Date();
+      if (range === 'all') {
+        return {
+          start: new Date('2000-01-01T00:00:00'),
+          end: now,
+        };
+      }
+
+      if (range === 'daily') {
+        const start = new Date(now);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start, end };
+      }
+
+      if (range === 'weekly') {
+        const start = new Date(now);
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() - start.getDay());
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start, end };
+      }
+
+      const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+      return { start, end };
+    }
+
+    function isInBounds(dateStr, bounds) {
+      const d = new Date(dateStr);
+      return d >= bounds.start && d <= bounds.end;
+    }
+
+    function monthKey(d) {
+      const x = new Date(d);
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function expenseStore() {
+      return DB.get('monthlyExpenses', {});
+    }
+
+    function getExpenseForMonth(key) {
+      const all = expenseStore();
+      const x = all[key] || {};
+      return {
+        rent: Number(x.rent || 0),
+        electricity: Number(x.electricity || 0),
+        salary: Number(x.salary || 0),
+        other: Number(x.other || 0),
+      };
+    }
+
+    function saveExpenseForMonth(key, data) {
+      const all = expenseStore();
+      all[key] = {
+        rent: Number(data.rent || 0),
+        electricity: Number(data.electricity || 0),
+        salary: Number(data.salary || 0),
+        other: Number(data.other || 0),
+      };
+      DB.set('monthlyExpenses', all);
+    }
+
+    function renderExpenseInputs() {
+      if (range === 'monthly') expenseMonth = new Date().toISOString().slice(0, 7);
+      const monthInput = document.getElementById('expenseMonth');
+      monthInput.value = expenseMonth;
+
+      const exp = getExpenseForMonth(expenseMonth);
+      document.getElementById('expRent').value = exp.rent;
+      document.getElementById('expElectricity').value = exp.electricity;
+      document.getElementById('expSalary').value = exp.salary;
+      document.getElementById('expOther').value = exp.other;
+
+      monthInput.disabled = (range === 'monthly');
+    }
+
+    function makingCostMap() {
+      const map = new Map();
+      DB.get('products', []).forEach(p => {
+        map.set(String(p.id), Number(p.makingCost || 0));
+        map.set((p.name || '').toLowerCase(), Number(p.makingCost || 0));
+      });
+      return map;
+    }
+
+    function expiryCostInBounds(bounds) {
+      const todayDate = new Date();
+      todayDate.setHours(23, 59, 59, 999);
+      return DB.get('products', []).reduce((sum, p) => {
+        if (!p.expiryDate) return sum;
+        const exp = new Date(p.expiryDate + 'T23:59:59');
+        if (Number.isNaN(exp.getTime())) return sum;
+        if (exp > todayDate) return sum;
+        if (!(exp >= bounds.start && exp <= bounds.end)) return sum;
+        const stock = Number(p.stock || 0);
+        const makingCost = Number(p.makingCost || 0);
+        return sum + Math.max(0, stock) * makingCost;
+      }, 0);
+    }
+
+    function expensesForRange(bounds) {
+      if (range === 'daily' || range === 'weekly') return 0;
+
+      const all = expenseStore();
+      if (range === 'monthly') {
+        const key = new Date().toISOString().slice(0, 7);
+        const e = all[key] || {};
+        return Number(e.rent || 0) + Number(e.electricity || 0) + Number(e.salary || 0) + Number(e.other || 0);
+      }
+
+      return Object.values(all).reduce((sum, e) => {
+        return sum + Number(e.rent || 0) + Number(e.electricity || 0) + Number(e.salary || 0) + Number(e.other || 0);
+      }, 0);
+    }
+
+    function rangeFormulaText() {
+      if (range === 'daily') return 'Daily Profit = Revenue - Making Cost';
+      if (range === 'weekly') return 'Weekly Profit = Daily Profit of Week - Expiry Cost';
+      if (range === 'monthly') return 'Monthly Profit = Daily Profit of Month - Expiry Cost - Rent - Electricity - Salary - Other Expense';
+      return 'All Time Profit = Total Revenue - Total Making Cost - Total Expiry Cost - Total Stored Monthly Expenses';
+    }
+
+    function compute() {
+      const bounds = rangeBounds();
+      const orders = DB.get('orders', []).filter(o => isInBounds(o.date, bounds));
+      const purchases = DB.get('purchases', []).filter(p => isInBounds(p.date, bounds));
+      const mCost = makingCostMap();
+
+      let revenue = 0;
+      let makingCostTotal = 0;
+      let soldItems = 0;
+      let cashRevenue = 0;
+      let onlineRevenue = 0;
+
+      const productAgg = new Map();
+
+      orders.forEach(o => {
+        const total = Number(o.total || 0);
+        revenue += total;
+        if (o.method === 'Cash') cashRevenue += total;
+        if (o.method === 'Online') onlineRevenue += total;
+
+        (o.items || []).forEach(i => {
+          const qty = Number(i.qty || 0);
+          const itemRev = Number(i.subtotal || (Number(i.price || 0) * qty));
+          const keyById = String(i.productId || '');
+          const keyByName = (i.name || '').toLowerCase();
+          const mc = mCost.has(keyById) ? Number(mCost.get(keyById)) : Number(mCost.get(keyByName) || 0);
+          const itemMaking = mc * qty;
+
+          soldItems += qty;
+          makingCostTotal += itemMaking;
+
+          const k = i.name || 'Unknown';
+          const prev = productAgg.get(k) || { qty: 0, revenue: 0, cogs: 0 };
+          prev.qty += qty;
+          prev.revenue += itemRev;
+          prev.cogs += itemMaking;
+          productAgg.set(k, prev);
+        });
+      });
+
+      const dailyProfitBase = revenue - makingCostTotal;
+      const expiryCost = expiryCostInBounds(bounds);
+      const fixedExpenses = expensesForRange(bounds);
+
+      let finalProfit = dailyProfitBase;
+      if (range === 'weekly') finalProfit = dailyProfitBase - expiryCost;
+      if (range === 'monthly') finalProfit = dailyProfitBase - expiryCost - fixedExpenses;
+      if (range === 'all') finalProfit = dailyProfitBase - expiryCost - fixedExpenses;
+
+      const purchasesAmount = purchases.reduce((s, p) => s + Number(p.amount || 0), 0);
+      const avgOrderValue = orders.length ? Math.round(revenue / orders.length) : 0;
+      const marginPct = revenue > 0 ? (finalProfit / revenue) * 100 : 0;
+      const lossAmount = finalProfit < 0 ? Math.abs(finalProfit) : 0;
+
+      const productRows = [...productAgg.entries()].map(([name, v]) => ({
+        name,
+        qty: v.qty,
+        revenue: v.revenue,
+        profit: v.revenue - v.cogs,
+      }));
+
+      productRows.sort((a, b) => b.revenue - a.revenue);
+      const topRevenue = productRows.slice(0, 6);
+
+      productRows.sort((a, b) => b.profit - a.profit);
+      const topProfit = productRows.slice(0, 6);
+
+      return {
+        orders,
+        purchases,
+        bounds,
+        revenue,
+        makingCostTotal,
+        dailyProfitBase,
+        expiryCost,
+        fixedExpenses,
+        finalProfit,
+        purchasesAmount,
+        lossAmount,
+        soldItems,
+        cashRevenue,
+        onlineRevenue,
+        avgOrderValue,
+        marginPct,
+        topRevenue,
+        topProfit,
+      };
+    }
+
+    function bucketDefs(bounds) {
+      const now = new Date();
+
+      if (range === 'daily') {
+        const day = new Date(now);
+        day.setHours(0, 0, 0, 0);
+        return [
+          { l: '00-05', start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0), end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 5, 59, 59) },
+          { l: '06-11', start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 6, 0, 0), end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 11, 59, 59) },
+          { l: '12-17', start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12, 0, 0), end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 17, 59, 59) },
+          { l: '18-23', start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 18, 0, 0), end: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59) },
+        ];
+      }
+
+      if (range === 'weekly') {
+        return Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(bounds.start);
+          d.setDate(d.getDate() + i);
+          const start = new Date(d);
+          start.setHours(0, 0, 0, 0);
+          const end = new Date(d);
+          end.setHours(23, 59, 59, 999);
+          return { l: d.toLocaleDateString('en-IN', { weekday: 'short' }), start, end };
+        });
+      }
+
+      if (range === 'monthly') {
+        return [
+          { l: 'W1', start: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 1, 0, 0, 0), end: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 7, 23, 59, 59) },
+          { l: 'W2', start: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 8, 0, 0, 0), end: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 14, 23, 59, 59) },
+          { l: 'W3', start: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 15, 0, 0, 0), end: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 21, 23, 59, 59) },
+          { l: 'W4', start: new Date(bounds.start.getFullYear(), bounds.start.getMonth(), 22, 0, 0, 0), end: bounds.end },
+        ];
+      }
+
+      return Array.from({ length: 12 }, (_, i) => {
+        const d = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1, 0, 0, 0, 0);
+        const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+        return {
+          l: d.toLocaleDateString('en-IN', { month: 'short' }),
+          start: d,
+          end,
+        };
+      });
+    }
+
+    function orderMetricsForBounds(orders, bounds) {
+      const mCost = makingCostMap();
+      let rev = 0;
+      let mcTotal = 0;
+      orders.filter(o => isInBounds(o.date, bounds)).forEach(o => {
+        rev += Number(o.total || 0);
+        (o.items || []).forEach(i => {
+          const qty = Number(i.qty || 0);
+          const keyById = String(i.productId || '');
+          const keyByName = (i.name || '').toLowerCase();
+          const mc = mCost.has(keyById) ? Number(mCost.get(keyById)) : Number(mCost.get(keyByName) || 0);
+          mcTotal += mc * qty;
+        });
+      });
+      return { rev, mcTotal };
+    }
+
+    function trendSeries(orders, fullMetrics) {
+      const defs = bucketDefs(fullMetrics.bounds);
+      const revenueSeries = [];
+      const profitSeries = [];
+
+      defs.forEach(b => {
+        const m = orderMetricsForBounds(orders, { start: b.start, end: b.end });
+        const ex = (range === 'weekly' || range === 'monthly' || range === 'all') ? expiryCostInBounds({ start: b.start, end: b.end }) : 0;
+        let p = m.rev - m.mcTotal - ex;
+
+        if (range === 'all') {
+          const key = monthKey(b.start);
+          const e = getExpenseForMonth(key);
+          p -= Number(e.rent || 0) + Number(e.electricity || 0) + Number(e.salary || 0) + Number(e.other || 0);
+        }
+
+        revenueSeries.push({ l: b.l, v: Math.round(m.rev) });
+        profitSeries.push({ l: b.l, v: Math.round(p) });
+      });
+
+      return { revenueSeries, profitSeries };
+    }
+
+    function renderTopList(elId, rows, valueKey, formatter) {
+      const el = document.getElementById(elId);
+      if (!rows.length) {
+        el.innerHTML = '<div class="empty-state" style="padding:20px 10px">No data in selected range</div>';
+        return;
+      }
+      el.innerHTML = rows.map(r => `
+        <div class="top-item">
+          <div>
+            <div class="top-item__name">${r.name}</div>
+            <div class="top-item__meta">${r.qty} units sold</div>
+          </div>
+          <div class="top-item__val">${formatter(r[valueKey])}</div>
+        </div>
+      `).join('');
+    }
+
+    function render() {
+      const m = compute();
+      const rangeTitle = rangeOptions.find(x => x.id === range)?.label || 'Selected';
+      renderExpenseInputs();
+
+      document.getElementById('kpiGrid').innerHTML = [
+        { label: `${rangeTitle} Revenue`, value: fmt(m.revenue), sub: `${m.orders.length} orders`, accent: 'var(--c-gold)' },
+        { label: `${rangeTitle} Profit/Loss`, value: fmt(m.finalProfit), sub: `${m.marginPct.toFixed(1)}% margin`, accent: m.finalProfit < 0 ? 'var(--c-danger)' : 'var(--c-success)' },
+        { label: 'Making Cost', value: fmt(m.makingCostTotal), sub: 'cost of sold items', accent: 'var(--c-info)' },
+        { label: 'Expiry Cost', value: fmt(m.expiryCost), sub: 'expired stock estimate', accent: '#b45309' },
+        { label: 'Fixed Expenses', value: fmt(m.fixedExpenses), sub: 'monthly expense logic', accent: '#7c3aed' },
+        { label: 'Avg Order Value', value: fmt(m.avgOrderValue), sub: 'per order', accent: '#7c3aed' },
+        { label: 'Items Sold', value: m.soldItems, sub: 'units sold', accent: '#0f766e' },
+      ].map(s => `
+        <div class="stat-card" style="--accent:${s.accent}">
+          <div class="stat-card__label">${s.label}</div>
+          <div class="stat-card__value">${s.value}</div>
+          <div class="stat-card__sub">${s.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('statementTitle').textContent = `${rangeTitle} Profit & Loss Statement`;
+      document.getElementById('formulaNote').textContent = rangeFormulaText();
+      document.getElementById('statementBody').innerHTML = `
+        <div class="statement-row"><span class="label">Revenue</span><span class="value">${fmt(m.revenue)}</span></div>
+        <div class="statement-row"><span class="label">Making Cost</span><span class="value">${fmt(m.makingCostTotal)}</span></div>
+        <div class="statement-row"><span class="label">Daily Profit Base</span><span class="value">${fmt(m.dailyProfitBase)}</span></div>
+        <div class="statement-row"><span class="label">Expiry Cost</span><span class="value">${fmt(m.expiryCost)}</span></div>
+        <div class="statement-row"><span class="label">Rent + Electricity + Salary + Other</span><span class="value">${fmt(m.fixedExpenses)}</span></div>
+        <div class="statement-row"><span class="label">Purchases Amount</span><span class="value">${fmt(m.purchasesAmount)}</span></div>
+        <div class="statement-row total"><span class="label">Final Profit/Loss</span><span class="value">${fmt(m.finalProfit)}</span></div>
+      `;
+
+      document.getElementById('paymentSplit').innerHTML = `
+        <div class="split-item"><span>Cash Revenue</span><strong>${fmt(m.cashRevenue)}</strong></div>
+        <div class="split-item"><span>Online Revenue</span><strong>${fmt(m.onlineRevenue)}</strong></div>
+        <div class="split-item"><span>Loss Amount</span><strong>${fmt(m.lossAmount)}</strong></div>
+      `;
+
+      const t = trendSeries(m.orders, m);
+      renderBarChart('revenueTrendChart', t.revenueSeries);
+      renderBarChart('profitTrendChart', t.profitSeries);
+      renderTopList('topRevenueList', m.topRevenue, 'revenue', fmt);
+      renderTopList('topProfitList', m.topProfit, 'profit', fmt);
+    }
+
+    document.getElementById('expenseMonth').addEventListener('change', e => {
+      expenseMonth = e.target.value;
+      renderExpenseInputs();
+    });
+
+    document.getElementById('saveExpenseBtn').addEventListener('click', () => {
+      const key = document.getElementById('expenseMonth').value;
+      if (!key) {
+        toast('Select a month first', 'error');
+        return;
+      }
+      saveExpenseForMonth(key, {
+        rent: document.getElementById('expRent').value,
+        electricity: document.getElementById('expElectricity').value,
+        salary: document.getElementById('expSalary').value,
+        other: document.getElementById('expOther').value,
+      });
+      toast('Monthly expenses saved', 'success');
+      render();
+    });
+
+    buildRangeChips();
+    render();
+
+    window.setRange = setRange;
+  </script>
+</body>
+</html>
