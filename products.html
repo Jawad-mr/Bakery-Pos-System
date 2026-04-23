@@ -250,6 +250,10 @@
           <input type="text" class="form-control" id="fName" placeholder="e.g. Butter Croissant">
         </div>
         <div class="form-group">
+          <label class="form-label">Item Number</label>
+          <input type="number" class="form-control" id="fItemCode" placeholder="Auto assigned" min="1">
+        </div>
+        <div class="form-group">
           <label class="form-label">Category</label>
           <select class="form-control" id="fCat">
             <option>Pastries</option>
@@ -549,6 +553,7 @@
         const p = DB.get('products',[]).find(x=>x.id===id);
         if (!p) return;
         document.getElementById('fName').value = p.name;
+        document.getElementById('fItemCode').value = Number(p.itemCode || '');
         document.getElementById('fCat').value = p.category;
         document.getElementById('fPrice').value = p.price;
         document.getElementById('fMakingCost').value = p.makingCost ?? '';
@@ -562,6 +567,7 @@
         batchLabel.textContent = 'Opening Stock Qty';
         batchHint.textContent = 'Auto formula: total making cost ÷ opening stock qty = making cost per unit.';
         document.getElementById('fName').value='';
+        document.getElementById('fItemCode').value='';
         document.getElementById('fPrice').value='';
         document.getElementById('fMakingCost').value='';
         document.getElementById('fBatchUnits').value='';
@@ -639,6 +645,7 @@
 
     document.getElementById('saveProductBtn').addEventListener('click', () => {
       const name  = document.getElementById('fName').value.trim();
+      const itemCodeInput = document.getElementById('fItemCode').value.trim();
       const cat   = document.getElementById('fCat').value;
       const price = parseFloat(document.getElementById('fPrice').value);
       const batchUnits = parseFloat(document.getElementById('fBatchUnits').value);
@@ -665,13 +672,28 @@
       makingCost = Number(makingCost.toFixed(2));
 
       const prods = DB.get('products', []);
+      const existingCode = editingId ? Number(prods.find(p => p.id === editingId)?.itemCode || 0) : null;
+      const nextItemCodeValue = itemCodeInput === ''
+        ? (editingId ? existingCode : nextItemCode(prods))
+        : Number(itemCodeInput);
+
+      if (!Number.isInteger(nextItemCodeValue) || nextItemCodeValue < 1) {
+        toast('Enter a valid item number', 'error');
+        return;
+      }
+
+      const duplicateCode = prods.some(p => p.id !== editingId && Number(p.itemCode || 0) === nextItemCodeValue);
+      if (duplicateCode) {
+        toast('Item number already exists', 'error');
+        return;
+      }
+
       if (editingId) {
-        DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,makingCost,unit,expiryDate}:p));
+        DB.set('products', prods.map(p => p.id===editingId?{...p,itemCode:nextItemCodeValue,name,category:cat,price,makingCost,unit,expiryDate}:p));
         toast('Product updated!','success');
       } else {
         const productId = Date.now();
-        const itemCode = nextItemCode(prods);
-        const newProduct = { id: productId, itemCode, name, category:cat, price, makingCost, stock, unit, expiryDate, img:'' };
+        const newProduct = { id: productId, itemCode:nextItemCodeValue, name, category:cat, price, makingCost, stock, unit, expiryDate, img:'' };
         DB.set('products', [...prods, newProduct]);
 
         const purchases = DB.get('purchases', []);

@@ -117,7 +117,7 @@
 
     .analysis-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 16px;
       margin-bottom: 16px;
     }
@@ -270,11 +270,6 @@
     </div>
 
     <div class="analysis-grid">
-      <div class="card card-padded">
-        <div class="section-title">Top Products (Revenue)</div>
-        <div class="top-list" id="topRevenueList"></div>
-      </div>
-
       <div class="card card-padded">
         <div class="section-title">Top Products (Profit)</div>
         <div class="top-list" id="topProfitList"></div>
@@ -690,10 +685,12 @@
         const thisEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
         const lastStart = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
         const lastEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+        const lastMonthLabel = lastStart.toLocaleDateString('en-IN', { month: 'long' });
+        const thisMonthLabel = thisStart.toLocaleDateString('en-IN', { month: 'long' });
 
         return [
-          { label: 'Last Month', bounds: { start: lastStart, end: lastEnd }, mode: 'monthly' },
-          { label: 'This Month', bounds: { start: thisStart, end: thisEnd }, mode: 'monthly' },
+          { label: lastMonthLabel, bounds: { start: lastStart, end: lastEnd }, mode: 'monthly' },
+          { label: thisMonthLabel, bounds: { start: thisStart, end: thisEnd }, mode: 'monthly' },
         ];
       }
 
@@ -745,6 +742,67 @@
       `).join('');
     }
 
+    function renderRevenueLineChart(containerId, data, options = {}) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      if (!Array.isArray(data) || !data.length) {
+        el.innerHTML = '<div class="empty-state" style="padding:20px 10px">No data in selected range</div>';
+        return;
+      }
+
+      const lineColor = options.lineColor || 'var(--c-gold)';
+      const labelColor = options.labelColor || 'var(--c-brand-soft)';
+      const gradFrom = options.gradFrom || '#c8902a';
+      const gradTo = options.gradTo || '#c8902a';
+
+      const width = 560;
+      const height = 210;
+      const pad = 26;
+      const minV = Math.min(...data.map(d => Number(d.v || 0)), 0);
+      const maxV = Math.max(...data.map(d => Number(d.v || 0)), 0);
+      const span = Math.max(maxV - minV, 1);
+      const stepX = data.length > 1 ? (width - pad * 2) / (data.length - 1) : 0;
+      const axisY = height - pad - ((0 - minV) / span) * (height - pad * 2);
+      const safeAxisY = Math.max(pad, Math.min(height - pad, axisY));
+      const gradId = `${containerId.replace(/[^a-zA-Z0-9_-]/g, '')}AreaGrad`;
+
+      const points = data.map((d, i) => {
+        const x = pad + (i * stepX);
+        const y = height - pad - (((Number(d.v || 0) - minV) / span) * (height - pad * 2));
+        return { x, y, label: d.l, value: Number(d.v || 0) };
+      });
+
+      const compactFmt = n => {
+        const v = Number(n || 0);
+        if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(1)}L`;
+        if (Math.abs(v) >= 1000) return `₹${(v / 1000).toFixed(1)}K`;
+        return `₹${Math.round(v)}`;
+      };
+
+      const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const areaPath = `${linePath} L ${points[points.length - 1].x} ${safeAxisY} L ${points[0].x} ${safeAxisY} Z`;
+
+      el.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${gradFrom}" stop-opacity="0.35"></stop>
+              <stop offset="100%" stop-color="${gradTo}" stop-opacity="0.03"></stop>
+            </linearGradient>
+          </defs>
+          <line x1="${pad}" y1="${safeAxisY}" x2="${width - pad}" y2="${safeAxisY}" stroke="var(--c-border)" stroke-width="1"></line>
+          <path d="${areaPath}" fill="url(#${gradId})"></path>
+          <path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+          ${points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--c-surface)" stroke="${lineColor}" stroke-width="2"></circle>`).join('')}
+          ${points.map(p => {
+            const yText = p.value >= 0 ? Math.max(14, p.y - 10) : Math.min(height - 30, p.y + 16);
+            return `<text x="${p.x}" y="${yText}" text-anchor="middle" fill="${labelColor}" font-size="10" font-weight="700">${compactFmt(p.value)}</text>`;
+          }).join('')}
+          ${points.map((p, i) => `<text x="${p.x}" y="${height - 8}" text-anchor="middle" fill="var(--c-text-soft)" font-size="10">${data[i].l}</text>`).join('')}
+        </svg>
+      `;
+    }
+
     function render() {
       const m = compute();
       const rangeTitle = rangeOptions.find(x => x.id === range)?.label || 'Selected';
@@ -756,7 +814,6 @@
         { label: 'Making Cost', value: fmt(m.makingCostTotal), sub: 'cost of sold items', accent: 'var(--c-info)' },
         { label: 'Expiry Cost', value: fmt(m.expiryCost), sub: 'expired stock estimate', accent: '#b45309' },
         { label: 'Fixed Expenses', value: fmt(m.fixedExpenses), sub: 'monthly expense logic', accent: '#7c3aed' },
-        { label: 'Avg Order Value', value: fmt(m.avgOrderValue), sub: 'per order', accent: '#7c3aed' },
         { label: 'Items Sold', value: m.soldItems, sub: 'units sold', accent: '#0f766e' },
       ].map(s => `
         <div class="stat-card" style="--accent:${s.accent}">
@@ -786,9 +843,13 @@
 
       const comparison = comparisonSeries();
       const series = comparison || trendSeries(m.orders, m);
-      renderBarChart('revenueTrendChart', series.revenueSeries);
-      renderBarChart('profitTrendChart', series.profitSeries);
-      renderTopList('topRevenueList', m.topRevenue, 'revenue', fmt);
+      renderRevenueLineChart('revenueTrendChart', series.revenueSeries);
+      renderRevenueLineChart('profitTrendChart', series.profitSeries, {
+        lineColor: 'var(--c-success)',
+        labelColor: 'var(--c-success)',
+        gradFrom: '#2d7a4f',
+        gradTo: '#2d7a4f',
+      });
       renderTopList('topProfitList', m.topProfit, 'profit', fmt);
     }
 

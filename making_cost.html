@@ -16,7 +16,7 @@
 
     .mc-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(140px, 1fr));
+      grid-template-columns: minmax(220px, 280px);
       gap: 12px;
       margin-bottom: 14px;
     }
@@ -115,13 +115,9 @@
 
     function renderStats(products) {
       const total = products.length;
-      const avgCost = total ? products.reduce((s, p) => s + Number(p.makingCost || 0), 0) / total : 0;
-      const avgMargin = total ? products.reduce((s, p) => s + (Number(p.price || 0) - Number(p.makingCost || 0)), 0) / total : 0;
 
       document.getElementById('mcStats').innerHTML = [
         { label: 'Visible Items', value: total, sub: 'in current filter', accent: 'var(--c-gold)' },
-        { label: 'Avg Making Cost', value: fmt(avgCost), sub: 'per unit', accent: 'var(--c-info)' },
-        { label: 'Avg Margin', value: fmt(avgMargin), sub: 'price - making cost', accent: avgMargin < 0 ? 'var(--c-danger)' : 'var(--c-success)' },
       ].map(s => `<div class="stat-card" style="--accent:${s.accent}">
         <div class="stat-card__label">${s.label}</div>
         <div class="stat-card__value">${s.value}</div>
