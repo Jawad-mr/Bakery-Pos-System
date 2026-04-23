@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="css/shared.css">
   <style>
     .hero {
-      background: linear-gradient(140deg, var(--c-brand-mid) 0%, var(--c-brand-soft) 55%, #7a4a1e 100%);
+      background: linear-gradient(140deg, #2a195f 0%, #4b2f8f 52%, #6f4fc9 100%);
       border-radius: var(--radius-xl);
       padding: 22px 24px;
       color: #fff;
@@ -629,6 +629,105 @@
       return { revenueSeries, profitSeries };
     }
 
+    function sumExpensesForMonthKey(key) {
+      const e = getExpenseForMonth(key);
+      return Number(e.rent || 0) + Number(e.electricity || 0) + Number(e.salary || 0) + Number(e.other || 0);
+    }
+
+    function orderMetricsForRangeBounds(bounds) {
+      const mCost = makingCostMap();
+      let revenue = 0;
+      let makingCostTotal = 0;
+
+      DB.get('orders', []).filter(o => isInBounds(o.date, bounds)).forEach(o => {
+        revenue += Number(o.total || 0);
+        (o.items || []).forEach(i => {
+          const qty = Number(i.qty || 0);
+          const keyById = String(i.productId || '');
+          const keyByName = (i.name || '').toLowerCase();
+          const mc = mCost.has(keyById) ? Number(mCost.get(keyById)) : Number(mCost.get(keyByName) || 0);
+          makingCostTotal += mc * qty;
+        });
+      });
+
+      return { revenue, makingCostTotal };
+    }
+
+    function periodComparisonDefs() {
+      const now = new Date();
+
+      if (range === 'daily') {
+        const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
+        const todayEnd = new Date(now); todayEnd.setHours(23, 59, 59, 999);
+
+        const yStart = new Date(todayStart); yStart.setDate(yStart.getDate() - 1);
+        const yEnd = new Date(todayEnd); yEnd.setDate(yEnd.getDate() - 1);
+
+        return [
+          { label: 'Yesterday', bounds: { start: yStart, end: yEnd }, mode: 'daily' },
+          { label: 'Today', bounds: { start: todayStart, end: todayEnd }, mode: 'daily' },
+        ];
+      }
+
+      if (range === 'weekly') {
+        const thisStart = new Date(now);
+        thisStart.setHours(0, 0, 0, 0);
+        thisStart.setDate(thisStart.getDate() - thisStart.getDay());
+        const thisEnd = new Date(now);
+        thisEnd.setHours(23, 59, 59, 999);
+
+        const lastStart = new Date(thisStart); lastStart.setDate(lastStart.getDate() - 7);
+        const lastEnd = new Date(thisStart); lastEnd.setMilliseconds(-1);
+
+        return [
+          { label: 'Last Week', bounds: { start: lastStart, end: lastEnd }, mode: 'weekly' },
+          { label: 'This Week', bounds: { start: thisStart, end: thisEnd }, mode: 'weekly' },
+        ];
+      }
+
+      if (range === 'monthly') {
+        const thisStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+        const thisEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+        const lastStart = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+        const lastEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+
+        return [
+          { label: 'Last Month', bounds: { start: lastStart, end: lastEnd }, mode: 'monthly' },
+          { label: 'This Month', bounds: { start: thisStart, end: thisEnd }, mode: 'monthly' },
+        ];
+      }
+
+      return [];
+    }
+
+    function comparisonSeries() {
+      const defs = periodComparisonDefs();
+      if (!defs.length) return null;
+
+      const revenueSeries = [];
+      const profitSeries = [];
+
+      defs.forEach(d => {
+        const m = orderMetricsForRangeBounds(d.bounds);
+        const dailyBase = m.revenue - m.makingCostTotal;
+
+        let profit = dailyBase;
+        if (d.mode === 'weekly') {
+          profit -= expiryCostInBounds(d.bounds);
+        }
+        if (d.mode === 'monthly') {
+          const exp = sumExpensesForMonthKey(monthKey(d.bounds.start));
+          profit -= expiryCostInBounds(d.bounds);
+          profit -= exp;
+        }
+
+        revenueSeries.push({ l: d.label, v: Math.round(m.revenue) });
+        profitSeries.push({ l: d.label, v: Math.round(profit) });
+      });
+
+      return { revenueSeries, profitSeries };
+    }
+
     function renderTopList(elId, rows, valueKey, formatter) {
       const el = document.getElementById(elId);
       if (!rows.length) {
@@ -685,9 +784,10 @@
         <div class="split-item"><span>Loss Amount</span><strong>${fmt(m.lossAmount)}</strong></div>
       `;
 
-      const t = trendSeries(m.orders, m);
-      renderBarChart('revenueTrendChart', t.revenueSeries);
-      renderBarChart('profitTrendChart', t.profitSeries);
+      const comparison = comparisonSeries();
+      const series = comparison || trendSeries(m.orders, m);
+      renderBarChart('revenueTrendChart', series.revenueSeries);
+      renderBarChart('profitTrendChart', series.profitSeries);
       renderTopList('topRevenueList', m.topRevenue, 'revenue', fmt);
       renderTopList('topProfitList', m.topProfit, 'profit', fmt);
     }

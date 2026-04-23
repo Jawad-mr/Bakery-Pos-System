@@ -102,10 +102,9 @@
       box-shadow: var(--shadow-md);
       position: sticky;
       top: calc(var(--nav-h) + 20px);
-      max-height: calc(100vh - var(--nav-h) - var(--bottom-h) - 40px);
       display: flex;
       flex-direction: column;
-      overflow: hidden;
+      overflow: visible;
     }
 
     .cart-header {
@@ -132,17 +131,29 @@
     }
 
     .cart-customer {
-      padding: 14px 20px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--c-border-soft);
       flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
     }
-    .cart-customer .form-control { margin-bottom: 8px; font-size: 13px; padding: 8px 12px; }
-    .cart-customer .form-control:last-child { margin-bottom: 0; }
+    .cart-customer .form-control { margin-bottom: 0; font-size: 13px; padding: 8px 12px; }
+    #gstNumber { grid-column: 1 / -1; }
+
+    .gst-row {
+      font-size: 11px;
+      color: var(--c-text-soft);
+      margin-top: 0;
+      grid-column: 1 / -1;
+    }
 
     .cart-items {
       flex: 1;
       overflow-y: auto;
       padding: 12px 14px;
+      min-height: 140px;
+      max-height: 260px;
     }
 
     .cart-empty {
@@ -194,7 +205,7 @@
     .cart-item__del:hover { color: var(--c-danger); }
 
     .cart-footer {
-      padding: 14px 20px;
+      padding: 12px 16px;
       border-top: 1px solid var(--c-border-soft);
       flex-shrink: 0;
     }
@@ -265,16 +276,20 @@
       .billing-layout { grid-template-columns: 1fr; }
       .cart-panel { position: relative; top: 0; max-height: none; }
     }
+
+    @media (max-width: 640px) {
+      .cart-customer { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
   <nav class="topnav" id="topnav"></nav>
 
   <div class="page-wrap">
-    <div class="flex items-center justify-between mb-16">
+    <div class="page-hero" style="--hero-from:#0f3f56;--hero-mid:#1a6b8a;--hero-to:#2d96b0">
       <div>
-        <div class="page-title">🧾 Billing</div>
-        <div class="page-subtitle">Select products and create a new order</div>
+        <div class="page-hero__title">Billing</div>
+        <div class="page-hero__sub">Select products and create a new order</div>
       </div>
       <div id="cartBadgeTop" class="badge badge-gold hidden">0 items in cart</div>
     </div>
@@ -285,7 +300,7 @@
         <div class="product-toolbar">
           <div class="search-wrap">
             <span class="search-icon">🔍</span>
-            <input type="text" class="form-control" id="search" placeholder="Search products…">
+            <input type="text" class="form-control" id="search" placeholder="Search name/category/code…">
           </div>
         </div>
         <div class="chip-group mb-16" id="catChips"></div>
@@ -302,6 +317,8 @@
         <div class="cart-customer">
           <input type="text" class="form-control" id="custName" placeholder="👤 Customer name (optional)">
           <input type="tel" class="form-control" id="custPhone" placeholder="📱 Phone number (optional)">
+          <input type="text" class="form-control" id="gstNumber" placeholder="GST Number (optional)">
+          <div class="gst-row">GST Rate: 5%</div>
         </div>
 
         <div class="cart-items" id="cartItems">
@@ -321,6 +338,7 @@
 
           <div class="cart-summary" id="cartSummary">
             <div class="cart-row"><span>Subtotal</span><span id="subtotal">₹0</span></div>
+            <div class="cart-row"><span>GST (5%)</span><span id="gstAmt">₹0</span></div>
             <div class="cart-row"><span>Items</span><span id="itemCount">0</span></div>
             <div class="cart-row total"><span>Total</span><span id="totalAmt">₹0</span></div>
           </div>
@@ -353,6 +371,14 @@
     let lastOrder = null;
     let catFilter = 'All';
     let searchQ = '';
+    const GST_PERCENT = 5;
+
+    function calcBillTotals() {
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const gstAmount = +(subtotal * (GST_PERCENT / 100)).toFixed(2);
+      const total = +(subtotal + gstAmount).toFixed(2);
+      return { subtotal, gstAmount, total };
+    }
 
     const products = () => DB.get('products', []);
     const cats = ['All', ...new Set(products().map(p => p.category))];
@@ -376,7 +402,7 @@
     function renderProducts() {
       const ps = products().filter(p =>
         (catFilter==='All' || p.category===catFilter) &&
-        p.name.toLowerCase().includes(searchQ)
+        (`${p.name || ''} ${p.category || ''} ${String(p.itemCode || '')}`).toLowerCase().includes(searchQ)
       );
       const grid = document.getElementById('productGrid');
       if (!ps.length) { grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--c-text-soft)">No products found</div>`; return; }
@@ -423,12 +449,13 @@
     }
 
     function renderCart() {
-      const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+      const t = calcBillTotals();
       const count = cart.reduce((s,i)=>s+i.qty,0);
       document.getElementById('cartCount').textContent = cart.length;
       document.getElementById('itemCount').textContent = count + ' pcs';
-      document.getElementById('subtotal').textContent = fmt(total);
-      document.getElementById('totalAmt').textContent = fmt(total);
+      document.getElementById('subtotal').textContent = fmt(t.subtotal);
+      document.getElementById('gstAmt').textContent = fmt(t.gstAmount);
+      document.getElementById('totalAmt').textContent = fmt(t.total);
       document.getElementById('placeOrderBtn').disabled = cart.length===0;
       document.getElementById('placePrintBtn').disabled = cart.length===0;
       const badge = document.getElementById('cartBadgeTop');
@@ -466,7 +493,8 @@
       if (!cart.length) return;
       const custName = document.getElementById('custName').value.trim() || 'Walk-in';
       const custPhone = document.getElementById('custPhone').value.trim();
-      const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+      const gstNumber = document.getElementById('gstNumber').value.trim().toUpperCase();
+      const t = calcBillTotals();
 
       // Build order
       const order = {
@@ -474,8 +502,12 @@
         orderId: genId(),
         customer: custName,
         phone: custPhone,
+        gstNumber,
+        gstPercent: GST_PERCENT,
         items: cart.map(i=>({ productId:i.id, name:i.name, price:i.price, qty:i.qty, subtotal:i.price*i.qty })),
-        total,
+        subtotal: t.subtotal,
+        gstAmount: t.gstAmount,
+        total: t.total,
         method: payMethod,
         status: 'Completed',
         date: new Date().toISOString(),
@@ -494,7 +526,11 @@
         orderRef: order.id,
         customer: order.customer,
         phone: order.phone,
+        gstNumber: order.gstNumber,
+        gstPercent: order.gstPercent,
         items: order.items,
+        subtotal: order.subtotal,
+        gstAmount: order.gstAmount,
         total: order.total,
         method: order.method,
         cashier: order.cashier,
@@ -512,7 +548,7 @@
       lastOrder = order;
 
       // Show success
-      document.getElementById('successAmt').textContent = fmt(total);
+      document.getElementById('successAmt').textContent = fmt(t.total);
       document.getElementById('successId').textContent = order.orderId + ' · ' + payMethod;
       document.getElementById('successOverlay').classList.add('show');
       setTimeout(() => document.getElementById('successOverlay').classList.remove('show'), 8000);
@@ -521,9 +557,10 @@
       cart = [];
       document.getElementById('custName').value = '';
       document.getElementById('custPhone').value = '';
+      document.getElementById('gstNumber').value = '';
       renderCart();
       renderProducts();
-      toast('Order placed successfully! ' + fmt(total), 'success');
+      toast('Order placed successfully! ' + fmt(t.total), 'success');
 
       if (shouldPrint) {
         printBill(order);

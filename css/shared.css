@@ -400,6 +400,53 @@ input, select, textarea, button { font-family: var(--font-body); }
   margin: 0 auto;
 }
 
+.page-hero {
+  --hero-from: #2e2a8f;
+  --hero-mid: #3f49b6;
+  --hero-to: #5b6ee6;
+  background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 52%, var(--hero-to) 100%);
+  border-radius: var(--radius-xl);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-hero::after {
+  content: '';
+  position: absolute;
+  right: -26px;
+  top: -26px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.22), rgba(255,255,255,0));
+}
+
+.page-hero__title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+  margin-bottom: 4px;
+}
+
+.page-hero__sub {
+  font-size: 13px;
+  opacity: .9;
+}
+
+.page-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
 /* ═══ TYPOGRAPHY ════════════════════════════════════════════════════════════════ */
 .page-title {
   font-family: var(--font-display);

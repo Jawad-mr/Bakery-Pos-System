@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sweet Crumb — Making Cost</title>
+  <link rel="stylesheet" href="css/shared.css">
+  <style>
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .mc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .mc-note {
+      font-size: 12px;
+      color: var(--c-text-soft);
+      margin-bottom: 12px;
+    }
+
+    .code-chip {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--c-brand-soft);
+      background: var(--c-gold-pale);
+      border-radius: 99px;
+      padding: 3px 8px;
+      display: inline-block;
+    }
+
+    .mc-input {
+      width: 110px;
+    }
+
+    @media (max-width: 900px) {
+      .mc-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav" id="topnav"></nav>
+
+  <div class="page-wrap">
+    <div class="page-hero" style="--hero-from:#7a2f14;--hero-mid:#a24f1f;--hero-to:#ca7b2d">
+      <div>
+        <div class="page-hero__title">Making Cost</div>
+        <div class="page-hero__sub">Review and update per-item making cost values.</div>
+      </div>
+    </div>
+
+    <div class="card card-padded" style="margin-bottom:14px">
+      <div class="section-title">Making Cost Management</div>
+      <div class="mc-note">Update per-item making cost. Search by name, category, or item code.</div>
+
+      <div class="mc-grid" id="mcStats"></div>
+
+      <div class="toolbar">
+        <div class="search-wrap" style="max-width:280px">
+          <input type="text" class="form-control" id="mcSearch" placeholder="Search name/category/code...">
+        </div>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary" id="saveAllBtn">Save Making Cost</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Selling Price</th>
+              <th>Making Cost</th>
+              <th>Margin / Unit</th>
+            </tr>
+          </thead>
+          <tbody id="mcTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottomnav" id="bottomnav"></nav>
+
+  <script src="js/shared.js"></script>
+  <script>
+    const user = Auth.require();
+    renderTopNav('making-cost');
+    renderBottomNav('more');
+
+    const isAdmin = Auth.can('Admin');
+    let query = '';
+
+    function allProducts() {
+      return DB.get('products', []);
+    }
+
+    function filteredProducts() {
+      return allProducts().filter(p => {
+        const s = `${p.name || ''} ${p.category || ''} ${String(p.itemCode || '')}`.toLowerCase();
+        return !query || s.includes(query);
+      });
+    }
+
+    function renderStats(products) {
+      const total = products.length;
+      const avgCost = total ? products.reduce((s, p) => s + Number(p.makingCost || 0), 0) / total : 0;
+      const avgMargin = total ? products.reduce((s, p) => s + (Number(p.price || 0) - Number(p.makingCost || 0)), 0) / total : 0;
+
+      document.getElementById('mcStats').innerHTML = [
+        { label: 'Visible Items', value: total, sub: 'in current filter', accent: 'var(--c-gold)' },
+        { label: 'Avg Making Cost', value: fmt(avgCost), sub: 'per unit', accent: 'var(--c-info)' },
+        { label: 'Avg Margin', value: fmt(avgMargin), sub: 'price - making cost', accent: avgMargin < 0 ? 'var(--c-danger)' : 'var(--c-success)' },
+      ].map(s => `<div class="stat-card" style="--accent:${s.accent}">
+        <div class="stat-card__label">${s.label}</div>
+        <div class="stat-card__value">${s.value}</div>
+        <div class="stat-card__sub">${s.sub}</div>
+      </div>`).join('');
+    }
+
+    function renderTable() {
+      const rows = filteredProducts();
+      renderStats(rows);
+
+      const body = document.getElementById('mcTableBody');
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--c-text-soft)">No matching products</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map(p => {
+        const price = Number(p.price || 0);
+        const making = Number(p.makingCost || 0);
+        const margin = price - making;
+        const marginStyle = margin < 0 ? 'color:var(--c-danger);font-weight:700' : 'font-weight:700';
+        return `<tr>
+          <td><span class="code-chip">#${Number(p.itemCode || 0)}</span></td>
+          <td>${p.name || '-'}</td>
+          <td>${p.category || '-'}</td>
+          <td>${fmt(price)}</td>
+          <td>
+            <input
+              type="number"
+              class="form-control mc-input"
+              data-id="${p.id}"
+              value="${making}"
+              min="0"
+              step="0.01"
+              ${isAdmin ? '' : 'readonly'}
+            >
+          </td>
+          <td><span style="${marginStyle}">${fmt(margin)}</span></td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('saveAllBtn').style.display = isAdmin ? 'inline-flex' : 'none';
+    }
+
+    function saveAll() {
+      if (!isAdmin) {
+        toast('Admin access required', 'error');
+        return;
+      }
+
+      const current = allProducts();
+      const inputs = Array.from(document.querySelectorAll('.mc-input'));
+      const nextMap = new Map(inputs.map(i => [String(i.dataset.id), Number(i.value || 0)]));
+
+      const updated = current.map(p => {
+        const key = String(p.id);
+        if (!nextMap.has(key)) return p;
+        const v = Number(nextMap.get(key));
+        return { ...p, makingCost: Number.isNaN(v) || v < 0 ? 0 : Number(v.toFixed(2)) };
+      });
+
+      DB.set('products', updated);
+      toast('Making cost updated', 'success');
+      renderTable();
+    }
+
+    document.getElementById('mcSearch').addEventListener('input', e => {
+      query = e.target.value.trim().toLowerCase();
+      renderTable();
+    });
+
+    document.getElementById('saveAllBtn').addEventListener('click', saveAll);
+
+    renderTable();
+  </script>
+</body>
+</html>

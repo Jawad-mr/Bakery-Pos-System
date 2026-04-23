@@ -40,6 +40,18 @@
     .product-card__ribbon.warn { background: var(--c-warn); }
 
     .product-card__name { font-size: 15px; font-weight: 700; color: var(--c-text); margin-bottom: 4px; }
+    .product-card__code {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .4px;
+      text-transform: uppercase;
+      color: var(--c-brand-soft);
+      background: var(--c-gold-pale);
+      border-radius: 99px;
+      padding: 2px 8px;
+      margin-bottom: 8px;
+    }
     .product-card__cat {
       display: inline-block;
       font-size: 10px;
@@ -118,7 +130,14 @@
     /* List view */
     .product-list-view { display: flex; flex-direction: column; gap: 0; }
 
-    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .calc-help {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      color: var(--c-text-soft);
+      margin-top: 0;
+    }
 
     /* Stock edit inline */
     .stock-inline {
@@ -174,6 +193,7 @@
 
     @media (max-width: 640px) {
       .restock-grid { grid-template-columns: 1fr; }
+      .form-grid-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -181,10 +201,10 @@
   <nav class="topnav" id="topnav"></nav>
 
   <div class="page-wrap">
-    <div class="flex items-center justify-between mb-16" style="flex-wrap:wrap;gap:12px">
+    <div class="page-hero" style="--hero-from:#20523b;--hero-mid:#2f7a56;--hero-to:#45a56f">
       <div>
-        <div class="page-title">Products</div>
-        <div class="page-subtitle">Manage your bakery's product catalogue</div>
+        <div class="page-hero__title">Products</div>
+        <div class="page-hero__sub">Manage your bakery's product catalogue</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
         <div class="view-toggle">
@@ -201,7 +221,7 @@
     <!-- Toolbar -->
     <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
       <div class="search-wrap" style="max-width:240px">
-        <input type="text" class="form-control" id="prodSearch" placeholder="Search products…">
+        <input type="text" class="form-control" id="prodSearch" placeholder="Search product name/category/code…">
       </div>
       <div class="chip-group" id="catChips"></div>
       <div style="flex:1"></div>
@@ -219,7 +239,7 @@
 
   <!-- Add/Edit Modal -->
   <div class="modal-overlay" id="productModal">
-    <div class="modal" style="max-width:520px">
+    <div class="modal" style="max-width:780px;width:min(92vw,780px);max-height:calc(100vh - 40px);overflow:auto">
       <div class="modal-header">
         <div class="modal-title" id="modalTitle">Add Product</div>
         <button class="modal-close" onclick="closeModal()">✕</button>
@@ -256,13 +276,18 @@
           <input type="number" class="form-control" id="fPrice" placeholder="0" min="0">
         </div>
         <div class="form-group">
-          <label class="form-label">Making Cost (₹)</label>
-          <input type="number" class="form-control" id="fMakingCost" placeholder="0" min="0">
+          <label class="form-label" id="fBatchUnitsLabel">Opening Stock Qty</label>
+          <input type="number" class="form-control" id="fBatchUnits" placeholder="e.g. 100" min="1">
         </div>
         <div class="form-group">
-          <label class="form-label">Stock Quantity</label>
-          <input type="number" class="form-control" id="fStock" placeholder="0" min="0">
+          <label class="form-label">Total Making Cost (₹)</label>
+          <input type="number" class="form-control" id="fBatchCost" placeholder="e.g. 1000" min="0" step="0.01">
         </div>
+        <div class="form-group">
+          <label class="form-label">Making Cost Per Unit (₹)</label>
+          <input type="number" class="form-control" id="fMakingCost" placeholder="auto" min="0" readonly>
+        </div>
+        <div class="calc-help" id="fBatchHint">Auto formula: total making cost ÷ opening stock qty = making cost per unit.</div>
         <div class="form-group" style="grid-column:1/-1">
           <label class="form-label">Expiry Date</label>
           <input type="date" class="form-control" id="fExpiry">
@@ -361,7 +386,8 @@
       const prods = DB.get('products', []);
       return prods.filter(p => {
         const cMatch = catFilter==='All'||p.category===catFilter;
-        const sMatch = !search||p.name.toLowerCase().includes(search)||p.category.toLowerCase().includes(search);
+        const s = `${p.name || ''} ${p.category || ''} ${String(p.itemCode || '')}`.toLowerCase();
+        const sMatch = !search || s.includes(search);
         const exp = expiryState(p.expiryDate);
         const stMatch = stockFilter===''||
           (stockFilter==='low'&&p.stock<=15)||
@@ -406,6 +432,14 @@
       return Math.round((s/maxStock)*100);
     }
 
+    function nextItemCode(products) {
+      const maxCode = products.reduce((max, p) => {
+        const code = Number(p.itemCode || 0);
+        return Number.isInteger(code) && code > max ? code : max;
+      }, 0);
+      return maxCode + 1;
+    }
+
     function render() {
       const filtered = getFiltered();
       const allProds = DB.get('products', []);
@@ -446,6 +480,7 @@
           return `<div class="product-card${oos?' out-of-stock':low?' low-stock':''}">
             ${oos?`<div class="product-card__ribbon">Out of Stock</div>`:expState==='expired'?`<div class="product-card__ribbon">Expired</div>`:expState==='soon'?`<div class="product-card__ribbon warn">Expiring Soon</div>`:low&&p.stock>0?`<div class="product-card__ribbon warn">Low Stock</div>`:''}
             <div class="product-card__name">${p.name}</div>
+            <div class="product-card__code">Code #${Number(p.itemCode || 0)}</div>
             <span class="product-card__cat">${p.category}</span>
             <div class="product-card__price-row">
               <span class="product-card__price">${fmt(p.price)}</span>
@@ -469,12 +504,13 @@
         document.getElementById('productContainer').innerHTML = `<div class="table-wrap">
           <table class="table">
             <thead><tr>
-              <th>Product</th><th>Category</th><th>Price</th><th>Making Cost</th>
+              <th>Code</th><th>Product</th><th>Category</th><th>Price</th><th>Making Cost</th>
               <th>Stock</th>${isAdmin?'<th>Actions</th>':''}
             </tr></thead>
             <tbody>${filtered.map(p=>{
               const sc=stockClass(p.stock);
               return `<tr>
+                <td><span class="badge badge-gold">#${Number(p.itemCode || 0)}</span></td>
                 <td><div style="font-weight:700;font-size:14px">${p.name}</div><div style="font-size:11px;color:var(--c-text-soft)">${p.unit||'pcs'}</div></td>
                 <td><span class="badge badge-gold">${p.category}</span></td>
                 <td><span style="font-family:var(--font-display);font-size:16px;font-weight:700;color:var(--c-gold)">${fmt(p.price)}</span></td>
@@ -493,25 +529,43 @@
     }
 
     // Modal
+    function syncMakingCostFromBatch() {
+      const units = parseFloat(document.getElementById('fBatchUnits').value);
+      const totalCost = parseFloat(document.getElementById('fBatchCost').value);
+      if (Number.isNaN(units) || units <= 0 || Number.isNaN(totalCost) || totalCost < 0) return;
+      const perUnit = totalCost / units;
+      document.getElementById('fMakingCost').value = perUnit.toFixed(2);
+    }
+
     function openModal(id=null) {
       if (!isAdmin) { toast('Admin access required','error'); return; }
       editingId = id;
       document.getElementById('modalTitle').textContent = id ? 'Edit Product' : 'Add Product';
+      const batchLabel = document.getElementById('fBatchUnitsLabel');
+      const batchHint = document.getElementById('fBatchHint');
       if (id) {
+        batchLabel.textContent = 'Reference Batch Qty';
+        batchHint.textContent = 'Used only to compute making cost per unit. It does not update stock in edit mode.';
         const p = DB.get('products',[]).find(x=>x.id===id);
         if (!p) return;
         document.getElementById('fName').value = p.name;
         document.getElementById('fCat').value = p.category;
         document.getElementById('fPrice').value = p.price;
         document.getElementById('fMakingCost').value = p.makingCost ?? '';
-        document.getElementById('fStock').value = p.stock;
         document.getElementById('fUnit').value = p.unit||'pcs';
         document.getElementById('fExpiry').value = p.expiryDate || '';
+        const stockVal = Number(p.stock || 0);
+        const makingVal = Number(p.makingCost || 0);
+        document.getElementById('fBatchUnits').value = stockVal > 0 ? stockVal : '';
+        document.getElementById('fBatchCost').value = stockVal > 0 ? (stockVal * makingVal).toFixed(2) : '';
       } else {
+        batchLabel.textContent = 'Opening Stock Qty';
+        batchHint.textContent = 'Auto formula: total making cost ÷ opening stock qty = making cost per unit.';
         document.getElementById('fName').value='';
         document.getElementById('fPrice').value='';
         document.getElementById('fMakingCost').value='';
-        document.getElementById('fStock').value='';
+        document.getElementById('fBatchUnits').value='';
+        document.getElementById('fBatchCost').value='';
         const d = new Date();
         d.setDate(d.getDate() + 30);
         document.getElementById('fExpiry').value = d.toISOString().slice(0, 10);
@@ -587,18 +641,37 @@
       const name  = document.getElementById('fName').value.trim();
       const cat   = document.getElementById('fCat').value;
       const price = parseFloat(document.getElementById('fPrice').value);
-      const makingCost = parseFloat(document.getElementById('fMakingCost').value);
-      const stock = parseInt(document.getElementById('fStock').value);
+      const batchUnits = parseFloat(document.getElementById('fBatchUnits').value);
+      const batchCost = parseFloat(document.getElementById('fBatchCost').value);
+      const computedMakingCost = (!Number.isNaN(batchUnits) && batchUnits > 0 && !Number.isNaN(batchCost) && batchCost >= 0)
+        ? (batchCost / batchUnits)
+        : Number.NaN;
+      let makingCost = Number.isNaN(computedMakingCost)
+        ? parseFloat(document.getElementById('fMakingCost').value)
+        : computedMakingCost;
+      const stock = parseInt(document.getElementById('fBatchUnits').value, 10);
       const unit  = document.getElementById('fUnit').value;
       const expiryDate = document.getElementById('fExpiry').value;
-      if (!name || isNaN(price) || isNaN(makingCost) || isNaN(stock) || !expiryDate) { toast('Please fill all required fields','error'); return; }
+
+      if (!Number.isNaN(computedMakingCost)) {
+        document.getElementById('fMakingCost').value = computedMakingCost.toFixed(2);
+      }
+
+      if (!name || Number.isNaN(price) || Number.isNaN(makingCost) || Number.isNaN(stock) || !expiryDate) {
+        toast('Please fill all required fields','error');
+        return;
+      }
+
+      makingCost = Number(makingCost.toFixed(2));
+
       const prods = DB.get('products', []);
       if (editingId) {
-        DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,makingCost,stock,unit,expiryDate}:p));
+        DB.set('products', prods.map(p => p.id===editingId?{...p,name,category:cat,price,makingCost,unit,expiryDate}:p));
         toast('Product updated!','success');
       } else {
         const productId = Date.now();
-        const newProduct = { id: productId, name, category:cat, price, makingCost, stock, unit, expiryDate, img:'' };
+        const itemCode = nextItemCode(prods);
+        const newProduct = { id: productId, itemCode, name, category:cat, price, makingCost, stock, unit, expiryDate, img:'' };
         DB.set('products', [...prods, newProduct]);
 
         const purchases = DB.get('purchases', []);
@@ -609,8 +682,8 @@
           category: cat,
           qty: stock,
           unit,
-          rate: price,
-          amount: price * stock,
+          rate: makingCost,
+          amount: makingCost * stock,
           type: 'New Product',
           expiryDate,
           date: new Date().toISOString(),
@@ -641,6 +714,8 @@
     document.getElementById('productModal').addEventListener('click', e => { if(e.target===document.getElementById('productModal')) closeModal(); });
     document.getElementById('restockModal').addEventListener('click', e => { if(e.target===document.getElementById('restockModal')) closeRestockModal(); });
     document.getElementById('saveRestockBtn').addEventListener('click', saveRestock);
+    document.getElementById('fBatchUnits').addEventListener('input', syncMakingCostFromBatch);
+    document.getElementById('fBatchCost').addEventListener('input', syncMakingCostFromBatch);
 
     buildCatChips();
     render();

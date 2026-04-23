@@ -77,6 +77,35 @@ function initDB() {
       }
       return next;
     });
+
+    // Ensure each product has a unique numeric item code for quick search.
+    const usedItemCodes = new Set();
+    normalizedProducts.forEach(p => {
+      const code = Number(p.itemCode);
+      if (Number.isInteger(code) && code > 0 && !usedItemCodes.has(code)) {
+        p.itemCode = code;
+        usedItemCodes.add(code);
+      } else {
+        p.itemCode = null;
+      }
+    });
+
+    let nextCode = 1;
+    normalizedProducts.forEach(p => {
+      if (p.itemCode !== null) return;
+
+      const idAsCode = Number(p.id);
+      if (Number.isInteger(idAsCode) && idAsCode > 0 && !usedItemCodes.has(idAsCode)) {
+        p.itemCode = idAsCode;
+        usedItemCodes.add(idAsCode);
+        return;
+      }
+
+      while (usedItemCodes.has(nextCode)) nextCode += 1;
+      p.itemCode = nextCode;
+      usedItemCodes.add(nextCode);
+    });
+
     DB.set('products', normalizedProducts);
   }
 
@@ -207,6 +236,11 @@ function printBill(order) {
   const logoBlock = logoIsImage
     ? `<img src="${escapeHtml(logo)}" alt="Logo" style="height:20px;vertical-align:middle;border-radius:5px">`
     : escapeHtml(logo);
+  const subtotal = Number(order.subtotal ?? order.total ?? 0);
+  const gstPercent = Number(order.gstPercent ?? 0);
+  const gstAmount = Number(order.gstAmount ?? 0);
+  const grandTotal = Number(order.total ?? 0);
+  const gstNumber = (order.gstNumber || '').trim();
   const w = window.open('', '_blank', 'width=370,height=650');
   w.document.write(`<!DOCTYPE html><html><head><title>Receipt #${order.orderId}</title>
   <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Courier New',monospace;font-size:13px;padding:24px;max-width:320px;margin:auto}
@@ -223,9 +257,13 @@ function printBill(order) {
   <hr/>
   <div class="row"><span>${order.orderId}</span><span>${new Date(order.date).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})}</span></div>
   <p class="info">Customer: ${order.customer}</p>${order.phone?`<p class="info">Phone: ${order.phone}</p>`:''}
+  ${gstNumber ? `<p class="info">GST No: ${escapeHtml(gstNumber)}</p>` : ''}
   <p class="info">Payment: ${order.method}</p><hr/>
   ${order.items.map(i=>`<div class="row"><span>${i.name} × ${i.qty}</span><span>₹${i.subtotal.toLocaleString('en-IN')}</span></div>`).join('')}
-  <hr/><div class="row total"><span>TOTAL</span><span>₹${order.total.toLocaleString('en-IN')}</span></div>
+  <hr/>
+  <div class="row"><span>Subtotal</span><span>₹${subtotal.toLocaleString('en-IN')}</span></div>
+  <div class="row"><span>GST (${gstPercent.toFixed(0)}%)</span><span>₹${gstAmount.toLocaleString('en-IN')}</span></div>
+  <div class="row total"><span>TOTAL</span><span>₹${grandTotal.toLocaleString('en-IN')}</span></div>
   <hr/><p class="footer">Thank you for choosing ${shop} 🍞<br/>We hope to see you again soon!</p>
   <script>window.onload=()=>{window.print();window.close();}<\/script></body></html>`);
   w.document.close();
@@ -248,6 +286,7 @@ function renderTopNav(activePage) {
     billing: 'Billing',
     'online-orders': 'Online Orders',
     more: 'More',
+    'making-cost': 'Making Cost',
     orders: 'Orders',
     products: 'Products',
     purchases: 'Purchases',
@@ -263,6 +302,8 @@ function renderTopNav(activePage) {
     <span class="topnav__page-title">${pages[activePage]||''}</span>
     <div class="topnav__spacer"></div>
     <div class="topnav__actions">
+      <button class="btn-icon" id="navBackBtn" title="Go Back" aria-label="Go Back">&lt;</button>
+      <button class="btn-icon" id="navForwardBtn" title="Go Forward" aria-label="Go Forward">&gt;</button>
       <button class="btn-icon" id="themeToggle" title="Toggle theme">
         ${Theme.get()==='dark'?'☀️':'🌙'}
       </button>
@@ -283,6 +324,7 @@ function renderTopNav(activePage) {
           <a href="more.html">☰ More</a>
           <a href="orders.html">📦 Orders</a>
           <a href="products.html">🍞 Products</a>
+          <a href="making_cost.html">🧮 Making Cost</a>
           <a href="purchases.html">🛒 Purchases</a>
           ${Auth.can('Admin') ? '<a href="metrics.html">📈 Metrics</a>' : ''}
           ${Auth.can('Admin') ? '<a href="settings.html">⚙️ Settings</a>' : ''}
@@ -295,6 +337,14 @@ function renderTopNav(activePage) {
   if (nav) nav.innerHTML = html;
 
   // Bind events
+  document.getElementById('navBackBtn')?.addEventListener('click', () => {
+    window.history.back();
+  });
+
+  document.getElementById('navForwardBtn')?.addEventListener('click', () => {
+    window.history.forward();
+  });
+
   document.getElementById('themeToggle')?.addEventListener('click', () => {
     const t = Theme.toggle();
     document.getElementById('themeToggle').textContent = t === 'dark' ? '☀️' : '🌙';
